@@ -1,4 +1,4 @@
-# Zippkart (Phase 1)
+# Zippkart (Phase 2)
 
 Multi-seller ecommerce: React + Tailwind (frontend), Django REST + PostgreSQL (backend), Cloudinary (images), COD only.
 
@@ -45,8 +45,14 @@ npm run dev                          # http://localhost:5173
 6. Admin: dashboard, approve or block sellers, categories, hide products, view all orders.
    Django's own panel is at `/django-admin/`.
 
+## Phase 2: cancel and return
+- Customer can **cancel** an order part while it is *placed* or *confirmed*. Stock comes back automatically.
+- After *delivered*, customer can **request a return** with a reason, within 7 days (`RETURN_DAYS` in `store/models.py`).
+- Seller sees the reason and clicks **Accept return** (stock comes back) or **Reject return**.
+- If you already ran Phase 1, just run `python manage.py migrate` again (adds 2 fields).
+
 ## Later phases (not built yet)
-Wishlist, reviews and ratings, coupons, return/cancel by customer, seller commission, delivery boy panel.
+Wishlist, reviews and ratings, coupons, seller commission, delivery boy panel.
 
 ## Before going live
 Set `DEBUG=False`, a strong `SECRET_KEY`, real `ALLOWED_HOSTS` and `CORS_ORIGINS`, serve Django with gunicorn

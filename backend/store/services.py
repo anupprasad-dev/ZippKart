@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.db import transaction
 from django.db.models import F
-from rest_framework.exceptions import ValidationError
+from django.utils import timezone
+from rest_framework.exceptions import NotFound, ValidationError
 
 from .models import Address, CartItem, Order, OrderItem, SellerOrder, Variant
 
@@ -49,14 +52,59 @@ def place_cod_order(user, address_id):
     return order
 
 
+def return_window_open(part):
+    return (part.status == "delivered" and part.delivered_at is not None
+            and timezone.now() - part.delivered_at <= timedelta(days=SellerOrder.RETURN_DAYS))
+
+
+def _restock(part):
+    for item in part.items.exclude(variant=None):
+        Variant.objects.filter(id=item.variant_id).update(stock=F("stock") + item.quantity)
+
+
 @transaction.atomic
 def change_status(part_id, new_status):
+    """Used by sellers. Moves a seller's part of an order to its next allowed status."""
     part = SellerOrder.objects.select_for_update().get(id=part_id)
     if new_status not in SellerOrder.NEXT[part.status]:
         raise ValidationError({"detail": f"Cannot change {part.status} to {new_status}."})
-    if new_status == "cancelled":
-        for item in part.items.exclude(variant=None):
-            Variant.objects.filter(id=item.variant_id).update(stock=F("stock") + item.quantity)
+    if new_status in ("cancelled", "returned"):
+        _restock(part)
+    if new_status == "delivered":
+        part.delivered_at = timezone.now()
     part.status = new_status
+    part.save()
+    return part
+
+
+def _own_part(user, part_id):
+    part = (SellerOrder.objects.select_for_update()
+            .filter(id=part_id, order__customer=user).first())
+    if not part:
+        raise NotFound("Order not found.")
+    return part
+
+
+@transaction.atomic
+def customer_cancel(user, part_id):
+    part = _own_part(user, part_id)
+    if part.status not in ("placed", "confirmed"):
+        raise ValidationError({"detail": "This order can no longer be cancelled because it is already " + part.status.replace("_", " ") + "."})
+    _restock(part)
+    part.status = "cancelled"
     part.save(update_fields=["status"])
+    return part
+
+
+@transaction.atomic
+def customer_return(user, part_id, reason):
+    part = _own_part(user, part_id)
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError({"detail": "Please tell us why you want to return."})
+    if not return_window_open(part):
+        raise ValidationError({"detail": f"Returns are allowed only within {SellerOrder.RETURN_DAYS} days of delivery."})
+    part.status = "return_requested"
+    part.return_reason = reason[:300]
+    part.save(update_fields=["status", "return_reason"])
     return part

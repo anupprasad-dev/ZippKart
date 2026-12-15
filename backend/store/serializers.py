@@ -1,6 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 
+from .services import return_window_open
 from .models import Address, CartItem, Category, Order, OrderItem, Product, SellerOrder, Variant
 
 
@@ -102,10 +103,18 @@ class OrderItemSerializer(serializers.ModelSerializer):
 class PartSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     shop_name = serializers.CharField(source="seller.shop_name", read_only=True)
+    can_cancel = serializers.SerializerMethodField()
+    can_return = serializers.SerializerMethodField()
 
     class Meta:
         model = SellerOrder
-        fields = ["id", "shop_name", "status", "subtotal", "items"]
+        fields = ["id", "shop_name", "status", "subtotal", "items", "return_reason", "can_cancel", "can_return"]
+
+    def get_can_cancel(self, part):
+        return part.status in ("placed", "confirmed")
+
+    def get_can_return(self, part):
+        return return_window_open(part)
 
 
 class OrderSerializer(serializers.ModelSerializer):

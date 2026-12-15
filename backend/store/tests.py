@@ -1,8 +1,11 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import Category, Order, Product, Variant
+from .models import Category, Order, Product, SellerOrder, Variant
 
 
 class FlowTests(APITestCase):
@@ -89,3 +92,48 @@ class FlowTests(APITestCase):
         self.variants[1].refresh_from_db()
         self.assertEqual(self.variants[1].name, "M")
         self.assertEqual(self.client.get("/api/products/?sort=price&search=shirt").data["count"], 2)
+
+
+    def test_customer_cancel_restocks_and_blocks_after_shipping(self):
+        parts = self.order().data["parts"]
+        a, b = parts
+        res = self.client.post(f"/api/orders/parts/{a['id']}/cancel/")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["status"], "cancelled")
+        self.assertEqual(Variant.objects.get(product__seller__shop_name=a["shop_name"]).stock, 5)
+        # second cancel is refused
+        self.assertEqual(self.client.post(f"/api/orders/parts/{a['id']}/cancel/").status_code, 400)
+        # shipped parts cannot be cancelled
+        SellerOrder.objects.filter(id=b["id"]).update(status="shipped")
+        self.assertEqual(self.client.post(f"/api/orders/parts/{b['id']}/cancel/").status_code, 400)
+
+    def test_customer_cannot_touch_other_customers_order(self):
+        part = self.order().data["parts"][0]
+        other = User.objects.create_user("o@x.com", "pass-Word-123", name="O")
+        self.login(other)
+        self.assertEqual(self.client.post(f"/api/orders/parts/{part['id']}/cancel/").status_code, 404)
+
+    def test_return_flow(self):
+        part = self.order().data["parts"][0]
+        url = f"/api/orders/parts/{part['id']}/return/"
+        # not delivered yet
+        self.assertEqual(self.client.post(url, {"reason": "bad"}).status_code, 400)
+        seller = SellerOrder.objects.get(id=part["id"]).seller
+        SellerOrder.objects.filter(id=part["id"]).update(status="delivered", delivered_at=timezone.now())
+        self.assertEqual(self.client.post(url, {"reason": " "}).status_code, 400)
+        res = self.client.post(url, {"reason": "Wrong size"})
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["status"], "return_requested")
+        # seller accepts -> stock comes back
+        stock_before = Variant.objects.get(product__seller=seller).stock
+        self.login(seller)
+        res = self.client.post(f"/api/seller/orders/{part['id']}/status/", {"status": "returned"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(Variant.objects.get(product__seller=seller).stock, stock_before + 2)
+
+    def test_return_window_expires(self):
+        part = self.order().data["parts"][0]
+        SellerOrder.objects.filter(id=part["id"]).update(
+            status="delivered", delivered_at=timezone.now() - timedelta(days=8))
+        res = self.client.post(f"/api/orders/parts/{part['id']}/return/", {"reason": "late"})
+        self.assertEqual(res.status_code, 400)

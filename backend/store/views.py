@@ -17,7 +17,7 @@ from accounts.serializers import UserSerializer
 from . import serializers as s
 from .models import Address, CartItem, Category, Order, Product, SellerOrder, Variant
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer
-from .services import change_status, place_cod_order
+from .services import change_status, customer_cancel, customer_return, place_cod_order
 
 PRODUCTS = Product.objects.select_related("category", "seller").prefetch_related("variants")
 ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller")
@@ -115,6 +115,17 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         address = str(request.data.get("address", ""))
         order = place_cod_order(request.user, int(address) if address.isdigit() else 0)
         return Response(self.get_serializer(ORDERS.get(id=order.id)).data, status=201)
+
+    def _part_response(self, part):
+        return Response(s.PartSerializer(SellerOrder.objects.prefetch_related("items").select_related("seller").get(id=part.id)).data)
+
+    @action(detail=False, methods=["post"], url_path=r"parts/(?P<part_id>\d+)/cancel")
+    def cancel(self, request, part_id):
+        return self._part_response(customer_cancel(request.user, int(part_id)))
+
+    @action(detail=False, methods=["post"], url_path=r"parts/(?P<part_id>\d+)/return")
+    def return_item(self, request, part_id):
+        return self._part_response(customer_return(request.user, int(part_id), request.data.get("reason")))
 
 
 # ---------- seller ----------

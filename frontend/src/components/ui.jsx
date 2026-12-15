@@ -62,10 +62,13 @@ const COLORS = {
   shipped: "bg-violet-100 text-violet-800",
   delivered: "bg-green-100 text-green-800",
   cancelled: "bg-red-100 text-red-800",
+  return_requested: "bg-orange-100 text-orange-800",
+  returned: "bg-slate-200 text-slate-800",
+  return_rejected: "bg-red-100 text-red-800",
 };
 
 export const Status = ({ value }) => (
-  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${COLORS[value]}`}>{value}</span>
+  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${COLORS[value]}`}>{value.replace("_", " ")}</span>
 );
 
 export function Items({ items }) {

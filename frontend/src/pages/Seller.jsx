@@ -110,7 +110,9 @@ export function SellerProducts() {
   );
 }
 
-const ACTION = { confirmed: "Confirm", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel" };
+const ACTION = { confirmed: "Confirm", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel",
+  returned: "Accept return", return_rejected: "Reject return" };
+const DANGER = ["cancelled", "return_rejected"];
 
 export function SellerOrders() {
   const [page, setPage] = useState(1);
@@ -118,7 +120,7 @@ export function SellerOrders() {
   const [error, setError] = useState("");
 
   const move = async (part, status) => {
-    if (status === "cancelled" && !window.confirm("Cancel this order?")) return;
+    if (DANGER.includes(status) && !window.confirm(`${ACTION[status]}?`)) return;
     setError("");
     try {
       await api(`/seller/orders/${part.id}/status/`, { method: "POST", body: { status } });
@@ -139,11 +141,12 @@ export function SellerOrders() {
             <Status value={part.status} />
           </div>
           <Items items={part.items} />
+          {part.return_reason && <p className="rounded-lg bg-orange-50 p-2 text-sm">Customer return reason: {part.return_reason}</p>}
           <p className="text-right font-bold">Collect (COD): {money(part.subtotal)}</p>
           <AddressText a={part.shipping_address} />
           <div className="flex gap-2">
             {part.next_statuses.map((s) => (
-              <button key={s} className={s === "cancelled" ? "btn-light text-red-600" : "btn"} onClick={() => move(part, s)}>{ACTION[s]}</button>
+              <button key={s} className={DANGER.includes(s) ? "btn-light text-red-600" : "btn"} onClick={() => move(part, s)}>{ACTION[s]}</button>
             ))}
           </div>
         </article>

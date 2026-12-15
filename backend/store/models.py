@@ -86,6 +86,9 @@ class SellerOrder(models.Model):
         SHIPPED = "shipped"
         DELIVERED = "delivered"
         CANCELLED = "cancelled"
+        RETURN_REQUESTED = "return_requested"
+        RETURNED = "returned"
+        RETURN_REJECTED = "return_rejected"
 
     NEXT = {
         "placed": ["confirmed", "cancelled"],
@@ -93,12 +96,18 @@ class SellerOrder(models.Model):
         "shipped": ["delivered"],
         "delivered": [],
         "cancelled": [],
+        "return_requested": ["returned", "return_rejected"],
+        "returned": [],
+        "return_rejected": [],
     }
+    RETURN_DAYS = 7
 
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="parts")
     seller = models.ForeignKey(User, on_delete=models.PROTECT, related_name="seller_orders")
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PLACED)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PLACED)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    return_reason = models.CharField(max_length=300, blank=True)
 
     class Meta:
         ordering = ["-id"]
