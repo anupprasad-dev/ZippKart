@@ -109,3 +109,8 @@ export function Heart({ on, onClick }) {
     </button>
   );
 }
+
+export const DiscountLine = ({ value, label = "Coupon discount" }) =>
+  Number(value) > 0 ? (
+    <p className="flex justify-between text-sm font-medium text-green-700"><span>{label}</span><span>− {money(value)}</span></p>
+  ) : null;

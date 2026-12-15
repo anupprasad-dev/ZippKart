@@ -3,7 +3,7 @@ from django.db.models import Avg
 from rest_framework import serializers
 
 from .services import return_window_open
-from .models import Address, CartItem, Category, Order, OrderItem, Product, Review, SellerOrder, Variant
+from .models import Address, CartItem, Category, Coupon, Order, OrderItem, Product, Review, SellerOrder, Variant
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -125,7 +125,7 @@ class PartSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SellerOrder
-        fields = ["id", "shop_name", "status", "subtotal", "items", "return_reason", "can_cancel", "can_return"]
+        fields = ["id", "shop_name", "status", "subtotal", "discount", "items", "return_reason", "can_cancel", "can_return"]
 
     def get_can_cancel(self, part):
         return part.status in ("placed", "confirmed")
@@ -140,7 +140,7 @@ class OrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Order
-        fields = ["id", "customer_email", "created_at", "total", "payment_method",
+        fields = ["id", "customer_email", "created_at", "total", "discount", "coupon_code", "payment_method",
                   "shipping_address", "parts"]
 
 
@@ -171,3 +171,36 @@ class AdminReviewSerializer(ReviewSerializer):
 
     class Meta(ReviewSerializer.Meta):
         fields = ReviewSerializer.Meta.fields + ["product_name"]
+
+
+class CouponSerializer(serializers.ModelSerializer):
+    used_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Coupon
+        fields = ["id", "code", "kind", "value", "max_discount", "min_order", "usage_limit",
+                  "per_user_limit", "starts_at", "expires_at", "is_active", "used_count"]
+
+    def get_used_count(self, coupon):
+        return getattr(coupon, "used_count", None) if hasattr(coupon, "used_count") else coupon.uses.count()
+
+    def validate_code(self, value):
+        value = value.strip().upper()
+        if not value.isalnum() or not 3 <= len(value) <= 20:
+            raise serializers.ValidationError("Use 3 to 20 letters or numbers, no spaces.")
+        if Coupon.objects.filter(code=value).exclude(pk=self.instance.pk if self.instance else None).exists():
+            raise serializers.ValidationError("This code already exists.")
+        return value
+
+    def validate(self, data):
+        kind = data.get("kind", getattr(self.instance, "kind", None))
+        value = data.get("value", getattr(self.instance, "value", None))
+        if kind == "percent" and value is not None and value > 100:
+            raise serializers.ValidationError({"value": "A percent coupon cannot be more than 100."})
+        start = data.get("starts_at", getattr(self.instance, "starts_at", None))
+        end = data.get("expires_at", getattr(self.instance, "expires_at", None))
+        if start and end and end <= start:
+            raise serializers.ValidationError({"expires_at": "Expiry must be after the start."})
+        if kind == "flat":
+            data["max_discount"] = None
+        return data

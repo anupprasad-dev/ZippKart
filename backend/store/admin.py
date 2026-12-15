@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Category, Order, Product, Review, SellerOrder, Variant
+from .models import Category, Coupon, Order, Product, Review, SellerOrder, Variant
 
 
 class VariantInline(admin.TabularInline):
@@ -14,4 +14,4 @@ class ProductAdmin(admin.ModelAdmin):
     inlines = [VariantInline]
 
 
-admin.site.register([Category, Order, SellerOrder, Review])
+admin.site.register([Category, Order, SellerOrder, Review, Coupon])

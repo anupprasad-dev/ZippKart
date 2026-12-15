@@ -1,4 +1,4 @@
-# Zippkart (Phase 3)
+# Zippkart (Phase 4)
 
 Multi-seller ecommerce: React + Tailwind (frontend), Django REST + PostgreSQL (backend), Cloudinary (images), COD only.
 
@@ -58,8 +58,16 @@ npm run dev                          # http://localhost:5173
 - Admin: **Reviews** page to delete abusive reviews.
 - If you already ran Phase 2, copy the new files over and run `python manage.py migrate` (adds 2 tables).
 
+## Phase 4: coupons
+- Admin: **Coupons** page. Percent (with optional max discount) or flat amount; minimum order; total uses; uses per customer; expiry. Coupons cannot be deleted, only turned off, so history stays.
+- Customer: type the code at checkout, press Apply, see the new total. The server checks the coupon again when the order is placed.
+- The discount is shared between sellers in proportion to what each sells, so each seller's "Collect (COD)" is exactly what the customer pays for their items.
+- If a whole order is cancelled, the coupon use is given back. A return after delivery does not give it back.
+- Coupon code guessing is limited to 30 tries a minute per user.
+- If you already ran Phase 3, copy the new files over and run `python manage.py migrate`.
+
 ## Later phases (not built yet)
-Coupons, seller commission, delivery boy panel.
+Seller commission, delivery boy panel, seller-made coupons.
 
 ## Before going live
 Set `DEBUG=False`, a strong `SECRET_KEY`, real `ALLOWED_HOSTS` and `CORS_ORIGINS`, serve Django with gunicorn

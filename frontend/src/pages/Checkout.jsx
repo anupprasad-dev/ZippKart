@@ -16,10 +16,23 @@ export default function Checkout() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [coupon, setCoupon] = useState(null); // { code, discount }
+  const [couponError, setCouponError] = useState("");
 
   const list = addresses.data || [];
   const selected = chosen || list[0]?.id;
   const total = (cart.data || []).reduce((s, i) => s + i.price * i.quantity, 0);
+
+  const applyCoupon = async (e) => {
+    e.preventDefault();
+    setCouponError("");
+    try {
+      setCoupon(await api("/coupons/apply/", { method: "POST", body: { code: e.target.code.value } }));
+    } catch (err) {
+      setCoupon(null);
+      setCouponError(err.message);
+    }
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -38,7 +51,7 @@ export default function Checkout() {
     setBusy(true);
     setError("");
     try {
-      await api("/orders/", { method: "POST", body: { address: selected } });
+      await api("/orders/", { method: "POST", body: { address: selected, coupon: coupon?.code } });
       await refreshCart();
       navigate("/orders", { state: { placed: true } });
     } catch (err) {
@@ -72,7 +85,22 @@ export default function Checkout() {
           )}
         </div>
         <aside className="card h-fit space-y-3">
-          <div className="flex justify-between text-lg font-bold"><span>To pay</span><span>{money(total)}</span></div>
+          {coupon ? (
+            <div className="space-y-1 rounded-lg bg-green-50 p-3 text-sm">
+              <p className="font-semibold text-green-800">Coupon {coupon.code} applied</p>
+              <p className="text-green-800">You save {money(coupon.discount)}</p>
+              <button className="text-red-600" onClick={() => setCoupon(null)}>Remove</button>
+            </div>
+          ) : (
+            <form onSubmit={applyCoupon} className="flex gap-2">
+              <input name="code" className="input uppercase placeholder:normal-case" placeholder="Coupon code" aria-label="Coupon code" maxLength={20} required />
+              <button className="btn-light">Apply</button>
+            </form>
+          )}
+          {couponError && <p role="alert" className="text-sm text-red-700">{couponError}</p>}
+          <div className="flex justify-between"><span>Items</span><span>{money(total)}</span></div>
+          {coupon && <div className="flex justify-between text-green-700"><span>Discount</span><span>− {money(coupon.discount)}</span></div>}
+          <div className="flex justify-between border-t pt-2 text-lg font-bold"><span>To pay</span><span>{money(coupon ? coupon.total : total)}</span></div>
           <p className="text-sm">Payment method: <b>Cash on Delivery</b></p>
           <ErrorText>{error}</ErrorText>
           <button className="btn w-full" disabled={!selected || !cart.data?.length || busy} onClick={order}>Place order</button>

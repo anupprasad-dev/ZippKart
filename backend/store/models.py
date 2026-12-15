@@ -66,10 +66,38 @@ class Address(models.Model):
         ordering = ["-id"]
 
 
+class Coupon(models.Model):
+    class Kind(models.TextChoices):
+        PERCENT = "percent"
+        FLAT = "flat"
+
+    code = models.CharField(max_length=20, unique=True)  # always stored in capitals
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    value = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(1)])
+    max_discount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
+                                       help_text="Upper limit for percent coupons")
+    min_order = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    usage_limit = models.PositiveIntegerField(null=True, blank=True, help_text="Total uses. Empty = unlimited")
+    per_user_limit = models.PositiveIntegerField(default=1)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.code
+
+
 class Order(models.Model):
     customer = models.ForeignKey(User, on_delete=models.PROTECT, related_name="orders")
     shipping_address = models.JSONField()  # snapshot: later address edits must not change old orders
-    total = models.DecimalField(max_digits=12, decimal_places=2)
+    total = models.DecimalField(max_digits=12, decimal_places=2)  # what the customer pays (after discount)
+    discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    coupon = models.ForeignKey(Coupon, null=True, blank=True, on_delete=models.SET_NULL, related_name="orders")
+    coupon_code = models.CharField(max_length=20, blank=True)  # snapshot, survives coupon edits
     payment_method = models.CharField(max_length=10, default="COD")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -105,7 +133,8 @@ class SellerOrder(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="parts")
     seller = models.ForeignKey(User, on_delete=models.PROTECT, related_name="seller_orders")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PLACED)
-    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)  # what this seller collects (after discount share)
+    discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     delivered_at = models.DateTimeField(null=True, blank=True)
     return_reason = models.CharField(max_length=300, blank=True)
 
@@ -143,3 +172,10 @@ class Review(models.Model):
     class Meta:
         ordering = ["-id"]
         constraints = [models.UniqueConstraint(fields=["product", "user"], name="one_review_per_user")]
+
+
+class CouponUse(models.Model):
+    """One row per order that used a coupon. Removed again if the whole order is cancelled."""
+    coupon = models.ForeignKey(Coupon, on_delete=models.CASCADE, related_name="uses")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="coupon_uses")
+    order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="coupon_use")

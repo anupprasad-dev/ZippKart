@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api } from "../api.js";
-import { AddressText, date, Empty, ErrorText, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
+import { AddressText, date, DiscountLine, Empty, ErrorText, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
 
 function PartActions({ part, onChanged }) {
   const [error, setError] = useState("");
@@ -52,12 +52,15 @@ export function OrderCard({ order, showCustomer, onChanged }) {
           <h2 className="font-bold">Order #{order.id}</h2>
           <p className="text-sm text-slate-500">{date(order.created_at)}{showCustomer && ` · ${order.customer_email}`}</p>
         </div>
-        <p className="font-bold">{money(order.total)} <span className="text-xs font-normal">({order.payment_method})</span></p>
+        <p className="font-bold">{money(order.total)} <span className="text-xs font-normal">({order.payment_method})</span>
+          {Number(order.discount) > 0 && <span className="block text-right text-xs font-normal text-green-700">Coupon {order.coupon_code} saved {money(order.discount)}</span>}
+        </p>
       </div>
       {order.parts.map((part) => (
         <div key={part.id} className="rounded-lg border border-slate-200 p-3">
           <div className="flex justify-between text-sm"><span>Sold by <b>{part.shop_name}</b></span><Status value={part.status} /></div>
           <Items items={part.items} />
+          <DiscountLine value={part.discount} />
           {onChanged && <PartActions part={part} onChanged={onChanged} />}
         </div>
       ))}

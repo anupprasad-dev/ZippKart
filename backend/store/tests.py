@@ -1,11 +1,12 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import Category, Order, OrderItem, Product, Review, SellerOrder, Variant
+from .models import Category, Coupon, CouponUse, Order, OrderItem, Product, Review, SellerOrder, Variant
 
 
 class FlowTests(APITestCase):
@@ -191,3 +192,94 @@ class FlowTests(APITestCase):
         self.assertEqual(self.client.get("/api/admin/reviews/").data["count"], 1)
         self.assertEqual(self.client.delete(f"/api/admin/reviews/{review.id}/").status_code, 204)
         self.assertEqual(Review.objects.count(), 0)
+
+
+    # ---------- coupons ----------
+    def coupon(self, **kw):
+        data = dict(code="SAVE10", kind="percent", value=10, max_discount=25)
+        data.update(kw)
+        return Coupon.objects.create(**data)
+
+    def place(self, user, code=None):
+        """Fill the cart (2 of each variant = Rs 600) and place a COD order."""
+        self.login(user)
+        user.cart_items.all().delete()  # a failed order keeps the cart, so start clean each time
+        for v in self.variants:
+            self.client.post("/api/cart/", {"variant": v.id, "quantity": 2})
+        address = user.addresses.create(full_name="C", phone="9876543210", line="a", city="b", state="c", pincode="751001")
+        body = {"address": address.id}
+        if code:
+            body["coupon"] = code
+        return self.client.post("/api/orders/", body)
+
+    def test_percent_coupon_is_capped_and_split_exactly(self):
+        self.coupon()
+        res = self.place(self.customer, "save10")  # lower case on purpose; 10% of 600 = 60, capped at 25
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["discount"], "25.00")
+        self.assertEqual(res.data["total"], "575.00")
+        parts = Order.objects.get().parts.all()
+        self.assertEqual(sum(p.subtotal for p in parts), Decimal("575.00"))
+        self.assertEqual(sum(p.discount for p in parts), Decimal("25.00"))
+        self.assertEqual(CouponUse.objects.count(), 1)
+
+    def test_flat_coupon_and_min_order(self):
+        self.coupon(code="FLAT50", kind="flat", value=50, min_order=1000)
+        res = self.place(self.customer, "FLAT50")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("1000", res.data["detail"])
+        self.assertEqual(Order.objects.count(), 0)
+        Coupon.objects.update(min_order=500)
+        res = self.place(self.customer, "FLAT50")
+        self.assertEqual((res.status_code, res.data["total"]), (201, "550.00"))
+
+    def test_bad_coupons_are_refused_and_no_order_is_made(self):
+        now = timezone.now()
+        self.coupon(code="OFF", is_active=False)
+        self.coupon(code="OLD", expires_at=now - timedelta(days=1))
+        self.coupon(code="SOON", starts_at=now + timedelta(days=1))
+        for code in ["OFF", "OLD", "SOON", "NOPE"]:
+            self.assertEqual(self.place(self.customer, code).status_code, 400, code)
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(self.client.get("/api/cart/").data[0]["quantity"], 2)  # cart kept so they can retry
+
+    def test_usage_limits(self):
+        self.coupon(usage_limit=1, per_user_limit=1)
+        self.assertEqual(self.place(self.customer, "SAVE10").status_code, 201)
+        self.assertEqual(self.place(self.customer, "SAVE10").status_code, 400)  # same user again
+        other = User.objects.create_user("o@x.com", "pass-Word-123", name="O")
+        self.assertEqual(self.place(other, "SAVE10").status_code, 400)  # total limit reached
+
+    def test_cancelling_whole_order_gives_coupon_back(self):
+        self.coupon()
+        parts = self.place(self.customer, "SAVE10").data["parts"]
+        self.client.post(f"/api/orders/parts/{parts[0]['id']}/cancel/")
+        self.assertEqual(CouponUse.objects.count(), 1)  # one part still active
+        self.client.post(f"/api/orders/parts/{parts[1]['id']}/cancel/")
+        self.assertEqual(CouponUse.objects.count(), 0)
+        self.assertEqual(self.place(self.customer, "SAVE10").status_code, 201)
+
+    def test_apply_endpoint(self):
+        self.coupon()
+        self.login(self.customer)
+        self.assertEqual(self.client.post("/api/coupons/apply/", {"code": "SAVE10"}).status_code, 400)  # empty cart
+        for v in self.variants:
+            self.client.post("/api/cart/", {"variant": v.id, "quantity": 2})
+        res = self.client.post("/api/coupons/apply/", {"code": "save10"})
+        self.assertEqual((res.data["discount"], res.data["total"]), (Decimal("25.00"), Decimal("575.00")))
+        self.assertEqual(self.client.post("/api/coupons/apply/", {"code": "WRONG"}).status_code, 400)
+        self.login(self.sellers[0])
+        self.assertEqual(self.client.post("/api/coupons/apply/", {"code": "SAVE10"}).status_code, 403)
+
+    def test_admin_coupon_management(self):
+        body = {"code": "new20", "kind": "percent", "value": "20", "min_order": "0", "per_user_limit": 1}
+        self.login(self.customer)
+        self.assertEqual(self.client.post("/api/admin/coupons/", body).status_code, 403)
+        self.login(User.objects.create_user("a@x.com", "pass-Word-123", name="A", role="admin"))
+        res = self.client.post("/api/admin/coupons/", body)
+        self.assertEqual((res.status_code, res.data["code"]), (201, "NEW20"))
+        self.assertEqual(self.client.post("/api/admin/coupons/", {**body, "code": "NEW20"}).status_code, 400)  # duplicate
+        self.assertEqual(self.client.post("/api/admin/coupons/", {**body, "code": "BIG", "value": "101"}).status_code, 400)
+        self.assertEqual(self.client.post("/api/admin/coupons/", {**body, "code": "A B"}).status_code, 400)
+        self.assertEqual(self.client.patch(f"/api/admin/coupons/{res.data['id']}/", {"is_active": False}).status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/admin/coupons/{res.data['id']}/").status_code, 405)

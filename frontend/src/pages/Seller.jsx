@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api.js";
-import { AddressText, date, Empty, ErrorText, Image, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
+import { AddressText, date, DiscountLine, Empty, ErrorText, Image, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
 
 const blank = { name: "", price: "", stock: "" };
 
@@ -141,6 +141,7 @@ export function SellerOrders() {
             <Status value={part.status} />
           </div>
           <Items items={part.items} />
+          <DiscountLine value={part.discount} label="Coupon discount (customer pays less)" />
           {part.return_reason && <p className="rounded-lg bg-orange-50 p-2 text-sm">Customer return reason: {part.return_reason}</p>}
           <p className="text-right font-bold">Collect (COD): {money(part.subtotal)}</p>
           <AddressText a={part.shipping_address} />

@@ -9,15 +9,17 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import User
 from accounts.serializers import UserSerializer
 
 from . import serializers as s
-from .models import Address, CartItem, Category, Order, Product, Review, SellerOrder, Variant, Wishlist
+from .models import Address, CartItem, Category, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer
-from .services import change_status, customer_cancel, customer_return, has_bought, place_cod_order
+from .services import (change_status, customer_cancel, customer_return, evaluate_coupon, find_coupon,
+                       has_bought, place_cod_order)
 
 PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_related("variants")
             .annotate(avg_rating=Avg("reviews__rating"), review_count=Count("reviews", distinct=True))
@@ -82,6 +84,22 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 # ---------- customer ----------
+class ApplyCouponView(APIView):
+    """Shows the discount for the current cart. The real check is done again when the order is placed."""
+    permission_classes = [IsCustomer]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "coupon"  # stops people guessing codes
+
+    def post(self, request):
+        items = CartItem.objects.filter(user=request.user).select_related("variant")
+        total = sum(i.variant.price * i.quantity for i in items)
+        if not total:
+            raise ValidationError({"detail": "Your cart is empty."})
+        coupon = find_coupon(request.data.get("code"))
+        discount = evaluate_coupon(request.user, coupon, total)
+        return Response({"code": coupon.code, "discount": discount, "total": total - discount})
+
+
 class WishlistView(APIView):
     permission_classes = [IsCustomer]
 
@@ -167,7 +185,7 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 
     def create(self, request):
         address = str(request.data.get("address", ""))
-        order = place_cod_order(request.user, int(address) if address.isdigit() else 0)
+        order = place_cod_order(request.user, int(address) if address.isdigit() else 0, request.data.get("coupon"))
         return Response(self.get_serializer(ORDERS.get(id=order.id)).data, status=201)
 
     def _part_response(self, part):
@@ -307,6 +325,13 @@ class AdminProductViewSet(viewsets.ReadOnlyModelViewSet):
         product.is_active = not product.is_active
         product.save(update_fields=["is_active"])
         return Response(self.get_serializer(product).data)
+
+
+class AdminCouponViewSet(viewsets.ModelViewSet):
+    queryset = Coupon.objects.annotate(used_count=Count("uses"))
+    serializer_class = s.CouponSerializer
+    permission_classes = [IsAdminRole]
+    http_method_names = ["get", "post", "patch"]  # no delete: switch a coupon off instead, history stays
 
 
 class AdminReviewViewSet(mixins.DestroyModelMixin, viewsets.ReadOnlyModelViewSet):
