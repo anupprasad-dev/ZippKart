@@ -1,0 +1,154 @@
+import { useState } from "react";
+import { api } from "../api.js";
+import { AddressText, date, Empty, ErrorText, Image, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
+
+const blank = { name: "", price: "", stock: "" };
+
+function ProductForm({ product, onDone, onCancel }) {
+  const categories = useLoad("/categories/").data || [];
+  const [form, setForm] = useState(
+    product || { name: "", description: "", category: "", image_url: "", is_active: true, variants: [{ ...blank, name: "Default" }] }
+  );
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+  const setVariant = (index, key, value) =>
+    set("variants", form.variants.map((v, i) => (i === index ? { ...v, [key]: value } : v)));
+
+  const upload = async (file) => {
+    if (!file) return;
+    setError("");
+    setBusy(true);
+    try {
+      const body = new FormData();
+      body.append("image", file);
+      set("image_url", (await api("/seller/upload/", { method: "POST", body })).url);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const { id, name, description, category, image_url, is_active, variants } = form;
+      await api(id ? `/seller/products/${id}/` : "/seller/products/", {
+        method: id ? "PATCH" : "POST",
+        body: { name, description, category, image_url, is_active, variants },
+      });
+      onDone();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="card space-y-3">
+      <h2 className="font-bold">{product ? "Edit product" : "New product"}</h2>
+      <input className="input" placeholder="Product name" required value={form.name} onChange={(e) => set("name", e.target.value)} />
+      <select className="input" required value={form.category} onChange={(e) => set("category", e.target.value)}>
+        <option value="">Choose category</option>
+        {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+      <textarea className="input" rows="3" placeholder="Description" value={form.description} onChange={(e) => set("description", e.target.value)} />
+      <div className="flex items-center gap-3">
+        <Image src={form.image_url} alt="Preview" className="size-20 rounded-lg" />
+        <input type="file" accept="image/png,image/jpeg,image/webp" className="text-sm" onChange={(e) => upload(e.target.files[0])} />
+      </div>
+      <p className="text-sm font-semibold">Variants (size / colour / storage)</p>
+      {form.variants.map((v, i) => (
+        <div key={v.id || `new-${i}`} className="grid grid-cols-[2fr_1fr_1fr_auto] gap-2">
+          <input className="input" placeholder="Name" required value={v.name} onChange={(e) => setVariant(i, "name", e.target.value)} />
+          <input className="input" type="number" min="1" step="0.01" placeholder="Price" required value={v.price} onChange={(e) => setVariant(i, "price", e.target.value)} />
+          <input className="input" type="number" min="0" placeholder="Stock" required value={v.stock} onChange={(e) => setVariant(i, "stock", e.target.value)} />
+          <button type="button" className="btn-light" aria-label="Remove variant" disabled={form.variants.length === 1}
+            onClick={() => set("variants", form.variants.filter((_, x) => x !== i))}>✕</button>
+        </div>
+      ))}
+      <button type="button" className="btn-light" onClick={() => set("variants", [...form.variants, { ...blank }])}>+ Add variant</button>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={form.is_active} onChange={(e) => set("is_active", e.target.checked)} /> Visible in shop
+      </label>
+      <ErrorText>{error}</ErrorText>
+      <div className="flex gap-2">
+        <button className="btn" disabled={busy}>{busy ? "Please wait..." : "Save"}</button>
+        <button type="button" className="btn-light" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+export function SellerProducts() {
+  const [page, setPage] = useState(1);
+  const state = useLoad(`/seller/products/?page=${page}`);
+  const [editing, setEditing] = useState(undefined); // undefined = closed, null = new
+
+  if (editing !== undefined)
+    return <ProductForm product={editing} onCancel={() => setEditing(undefined)}
+      onDone={() => { setEditing(undefined); state.reload(); }} />;
+
+  return (
+    <Page title="My Products" state={state} actions={<button className="btn" onClick={() => setEditing(null)}>+ Add product</button>}>
+      {state.data?.results.length === 0 && <Empty>You have no products yet.</Empty>}
+      {state.data?.results.map((p) => (
+        <div key={p.id} className="card flex items-center gap-3">
+          <Image src={p.image_url} alt={p.name} className="size-16 rounded-lg" />
+          <div className="flex-1">
+            <p className="font-semibold">{p.name} {!p.is_active && <span className="text-xs text-red-600">(hidden)</span>}</p>
+            <p className="text-sm text-slate-500">{p.variants.map((v) => `${v.name}: ${money(v.price)} (${v.stock})`).join(" · ")}</p>
+          </div>
+          <button className="btn-light" onClick={() => setEditing(p)}>Edit</button>
+        </div>
+      ))}
+      <Pager data={state.data} page={page} setPage={setPage} />
+    </Page>
+  );
+}
+
+const ACTION = { confirmed: "Confirm", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel" };
+
+export function SellerOrders() {
+  const [page, setPage] = useState(1);
+  const state = useLoad(`/seller/orders/?page=${page}`);
+  const [error, setError] = useState("");
+
+  const move = async (part, status) => {
+    if (status === "cancelled" && !window.confirm("Cancel this order?")) return;
+    setError("");
+    try {
+      await api(`/seller/orders/${part.id}/status/`, { method: "POST", body: { status } });
+    } catch (e) {
+      setError(e.message);
+    }
+    state.reload();
+  };
+
+  return (
+    <Page title="Orders received" state={state}>
+      <ErrorText>{error}</ErrorText>
+      {state.data?.results.length === 0 && <Empty>No orders yet.</Empty>}
+      {state.data?.results.map((part) => (
+        <article key={part.id} className="card space-y-2">
+          <div className="flex justify-between">
+            <p className="font-bold">Order #{part.order_id} <span className="text-sm font-normal text-slate-500">{date(part.created_at)}</span></p>
+            <Status value={part.status} />
+          </div>
+          <Items items={part.items} />
+          <p className="text-right font-bold">Collect (COD): {money(part.subtotal)}</p>
+          <AddressText a={part.shipping_address} />
+          <div className="flex gap-2">
+            {part.next_statuses.map((s) => (
+              <button key={s} className={s === "cancelled" ? "btn-light text-red-600" : "btn"} onClick={() => move(part, s)}>{ACTION[s]}</button>
+            ))}
+          </div>
+        </article>
+      ))}
+      <Pager data={state.data} page={page} setPage={setPage} />
+    </Page>
+  );
+}

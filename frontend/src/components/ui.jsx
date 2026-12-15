@@ -1,0 +1,89 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api.js";
+
+export const money = (n) => "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+export const date = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+export function useLoad(path) {
+  const [state, setState] = useState({ data: null, error: "" });
+  const load = useCallback(
+    () =>
+      api(path)
+        .then((data) => setState({ data, error: "" }))
+        .catch((e) => setState({ data: null, error: e.message })),
+    [path]
+  );
+  useEffect(() => {
+    setState({ data: null, error: "" });
+    load();
+  }, [load]);
+  return { ...state, reload: load };
+}
+
+export const ErrorText = ({ children }) =>
+  children ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{children}</p> : null;
+
+export const Empty = ({ children }) => <p className="card py-10 text-center text-slate-500">{children}</p>;
+
+export function Page({ title, state, children, actions }) {
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">{title}</h1>
+        {actions}
+      </div>
+      {state?.error ? <ErrorText>{state.error}</ErrorText> : state && !state.data ? <p>Loading...</p> : children}
+    </section>
+  );
+}
+
+export function Pager({ data, page, setPage }) {
+  if (!data?.next && !data?.previous) return null;
+  return (
+    <div className="flex items-center justify-center gap-3">
+      <button className="btn-light" disabled={!data.previous} onClick={() => setPage(page - 1)}>Previous</button>
+      <span className="text-sm">Page {page}</span>
+      <button className="btn-light" disabled={!data.next} onClick={() => setPage(page + 1)}>Next</button>
+    </div>
+  );
+}
+
+export function Image({ src, alt, className = "" }) {
+  return src ? (
+    <img src={src} alt={alt} className={`object-contain ${className}`} />
+  ) : (
+    <div className={`grid place-items-center bg-slate-100 text-xs text-slate-400 ${className}`}>No image</div>
+  );
+}
+
+const COLORS = {
+  placed: "bg-amber-100 text-amber-800",
+  confirmed: "bg-blue-100 text-blue-800",
+  shipped: "bg-violet-100 text-violet-800",
+  delivered: "bg-green-100 text-green-800",
+  cancelled: "bg-red-100 text-red-800",
+};
+
+export const Status = ({ value }) => (
+  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${COLORS[value]}`}>{value}</span>
+);
+
+export function Items({ items }) {
+  return (
+    <ul className="divide-y divide-slate-100 text-sm">
+      {items.map((i) => (
+        <li key={i.id} className="flex justify-between gap-3 py-2">
+          <span>{i.product_name} <span className="text-slate-500">({i.variant_name}) × {i.quantity}</span></span>
+          <span className="font-medium">{money(i.price * i.quantity)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export const AddressText = ({ a }) => (
+  <p className="text-sm text-slate-600">
+    <b>{a.full_name}</b>, {a.phone}<br />
+    {a.line}, {a.city}, {a.state} - {a.pincode}
+  </p>
+);

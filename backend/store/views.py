@@ -1,0 +1,250 @@
+import cloudinary.uploader
+from django.conf import settings
+from django.core.files.storage import default_storage
+from django.db.models import Min, ProtectedError, Q, Sum
+from django.shortcuts import get_object_or_404
+from PIL import Image
+from rest_framework import generics, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from accounts.models import User
+from accounts.serializers import UserSerializer
+
+from . import serializers as s
+from .models import Address, CartItem, Category, Order, Product, SellerOrder, Variant
+from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer
+from .services import change_status, place_cod_order
+
+PRODUCTS = Product.objects.select_related("category", "seller").prefetch_related("variants")
+ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller")
+
+
+# ---------- public ----------
+class CategoryList(generics.ListAPIView):
+    queryset = Category.objects.all()
+    serializer_class = s.CategorySerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+
+class ProductViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = s.ProductSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        qs = PRODUCTS.filter(is_active=True, seller__is_active=True, seller__seller_approved=True)
+        p = self.request.query_params
+        if search := p.get("search"):
+            qs = qs.filter(Q(name__icontains=search) | Q(description__icontains=search))
+        if (category := p.get("category", "")).isdigit():
+            qs = qs.filter(category_id=category)
+        order = {"price": "min_price", "-price": "-min_price"}.get(p.get("sort"))
+        if order:
+            qs = qs.annotate(min_price=Min("variants__price", filter=Q(variants__is_active=True)))
+            qs = qs.order_by(order, "-id")
+        return qs
+
+
+# ---------- customer ----------
+def check_quantity(variant, raw):
+    try:
+        quantity = int(raw)
+    except (TypeError, ValueError):
+        raise ValidationError({"detail": "Invalid quantity."})
+    if quantity < 1:
+        raise ValidationError({"detail": "Quantity must be at least 1."})
+    if quantity > variant.stock:
+        raise ValidationError({"detail": f"Only {variant.stock} in stock."})
+    return quantity
+
+
+class CartViewSet(viewsets.ModelViewSet):
+    serializer_class = s.CartItemSerializer
+    permission_classes = [IsCustomer]
+    pagination_class = None
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_queryset(self):
+        return CartItem.objects.filter(user=self.request.user).select_related("variant__product")
+
+    def create(self, request):
+        vid = str(request.data.get("variant", ""))
+        if not vid.isdigit():
+            raise ValidationError({"detail": "Choose a product option."})
+        variant = get_object_or_404(
+            Variant, id=vid, is_active=True, product__is_active=True,
+            product__seller__seller_approved=True, product__seller__is_active=True)
+        item = self.get_queryset().filter(variant=variant).first()
+        quantity = check_quantity(variant, request.data.get("quantity", 1))
+        total = check_quantity(variant, quantity + (item.quantity if item else 0))
+        item, _ = CartItem.objects.update_or_create(
+            user=request.user, variant=variant, defaults={"quantity": total})
+        return Response(self.get_serializer(item).data, status=201)
+
+    def partial_update(self, request, pk=None):
+        item = self.get_object()
+        item.quantity = check_quantity(item.variant, request.data.get("quantity"))
+        item.save()
+        return Response(self.get_serializer(item).data)
+
+
+class AddressViewSet(viewsets.ModelViewSet):
+    serializer_class = s.AddressSerializer
+    permission_classes = [IsCustomer]
+    pagination_class = None
+
+    def get_queryset(self):
+        return Address.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class OrderViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = s.OrderSerializer
+    permission_classes = [IsCustomer]
+
+    def get_queryset(self):
+        return ORDERS.filter(customer=self.request.user)
+
+    def create(self, request):
+        address = str(request.data.get("address", ""))
+        order = place_cod_order(request.user, int(address) if address.isdigit() else 0)
+        return Response(self.get_serializer(ORDERS.get(id=order.id)).data, status=201)
+
+
+# ---------- seller ----------
+class SellerProductViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsApprovedSeller]
+
+    def get_queryset(self):
+        return PRODUCTS.filter(seller=self.request.user)
+
+    def get_serializer_class(self):
+        return s.ProductSerializer if self.action in ["list", "retrieve"] else s.ProductWriteSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(seller=self.request.user)
+
+    def perform_destroy(self, product):
+        # hide instead of delete, so old orders stay intact
+        product.is_active = False
+        product.save(update_fields=["is_active"])
+
+
+class UploadView(APIView):
+    permission_classes = [IsApprovedSeller]
+
+    def post(self, request):
+        file = request.FILES.get("image")
+        if not file or file.size > 5 * 1024 * 1024:
+            raise ValidationError({"detail": "Choose an image smaller than 5 MB."})
+        try:
+            kind = Image.open(file)
+            kind.verify()
+            ext = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}[kind.format]
+        except Exception:
+            raise ValidationError({"detail": "Only JPG, PNG or WEBP images are allowed."})
+        file.seek(0)
+
+        if cloudinary.config().cloud_name:
+            url = cloudinary.uploader.upload(file, folder="zippkart")["secure_url"]
+        elif settings.DEBUG:
+            file.name = f"upload.{ext}"
+            path = default_storage.save(f"products/{file.name}", file)
+            url = request.build_absolute_uri(settings.MEDIA_URL + path)
+        else:
+            raise ValidationError({"detail": "Cloudinary is not configured."})
+        return Response({"url": url}, status=201)
+
+
+class SellerOrderViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = s.SellerOrderSerializer
+    permission_classes = [IsApprovedSeller]
+
+    def get_queryset(self):
+        return (SellerOrder.objects.filter(seller=self.request.user)
+                .select_related("order", "seller").prefetch_related("items"))
+
+    @action(detail=True, methods=["post"])
+    def status(self, request, pk=None):
+        part = change_status(self.get_object().id, request.data.get("status"))
+        return Response(self.get_serializer(part).data)
+
+
+# ---------- admin ----------
+class AdminStats(APIView):
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        sales = SellerOrder.objects.filter(status="delivered").aggregate(t=Sum("subtotal"))["t"] or 0
+        return Response({
+            "customers": User.objects.filter(role="customer").count(),
+            "sellers": User.objects.filter(role="seller").count(),
+            "products": Product.objects.filter(is_active=True).count(),
+            "orders": Order.objects.count(),
+            "delivered_sales": sales,
+        })
+
+
+class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = UserSerializer
+    permission_classes = [IsAdminRole]
+
+    def get_queryset(self):
+        qs = User.objects.order_by("-id")
+        if role := self.request.query_params.get("role"):
+            qs = qs.filter(role=role)
+        return qs
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        return self._set_approval(True)
+
+    @action(detail=True, methods=["post"])
+    def block(self, request, pk=None):
+        return self._set_approval(False)
+
+    def _set_approval(self, value):
+        user = self.get_object()
+        if user.role != "seller":
+            raise ValidationError({"detail": "Only sellers can be approved."})
+        user.seller_approved = value
+        user.save(update_fields=["seller_approved"])
+        return Response(self.get_serializer(user).data)
+
+
+class AdminCategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = s.CategorySerializer
+    permission_classes = [IsAdminRole]
+    pagination_class = None
+
+    def perform_destroy(self, category):
+        try:
+            category.delete()
+        except ProtectedError:
+            raise ValidationError({"detail": "This category has products, so it cannot be deleted."})
+
+
+class AdminProductViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = PRODUCTS
+    serializer_class = s.ProductSerializer
+    permission_classes = [IsAdminRole]
+
+    @action(detail=True, methods=["post"])
+    def toggle(self, request, pk=None):
+        product = self.get_object()
+        product.is_active = not product.is_active
+        product.save(update_fields=["is_active"])
+        return Response(self.get_serializer(product).data)
+
+
+class AdminOrderViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = ORDERS
+    serializer_class = s.OrderSerializer
+    permission_classes = [IsAdminRole]

@@ -1,0 +1,113 @@
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.db import models
+
+User = settings.AUTH_USER_MODEL
+
+
+class Category(models.Model):
+    name = models.CharField(max_length=60, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Product(models.Model):
+    seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name="products")
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    image_url = models.URLField(max_length=500, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return self.name
+
+
+class Variant(models.Model):
+    """Size / colour / storage. A simple product has one variant called 'Default'."""
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="variants")
+    name = models.CharField(max_length=100, default="Default")
+    price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(1)])
+    stock = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["id"]
+
+
+class CartItem(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="cart_items")
+    variant = models.ForeignKey(Variant, on_delete=models.CASCADE)
+    quantity = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [models.UniqueConstraint(fields=["user", "variant"], name="unique_cart_item")]
+
+
+class Address(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="addresses")
+    full_name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=15)
+    line = models.CharField(max_length=255)
+    city = models.CharField(max_length=80)
+    state = models.CharField(max_length=80)
+    pincode = models.CharField(max_length=6)
+
+    class Meta:
+        ordering = ["-id"]
+
+
+class Order(models.Model):
+    customer = models.ForeignKey(User, on_delete=models.PROTECT, related_name="orders")
+    shipping_address = models.JSONField()  # snapshot: later address edits must not change old orders
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+    payment_method = models.CharField(max_length=10, default="COD")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+
+class SellerOrder(models.Model):
+    """One part of an order per seller; each seller ships and updates their own part."""
+
+    class Status(models.TextChoices):
+        PLACED = "placed"
+        CONFIRMED = "confirmed"
+        SHIPPED = "shipped"
+        DELIVERED = "delivered"
+        CANCELLED = "cancelled"
+
+    NEXT = {
+        "placed": ["confirmed", "cancelled"],
+        "confirmed": ["shipped", "cancelled"],
+        "shipped": ["delivered"],
+        "delivered": [],
+        "cancelled": [],
+    }
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="parts")
+    seller = models.ForeignKey(User, on_delete=models.PROTECT, related_name="seller_orders")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PLACED)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["-id"]
+
+
+class OrderItem(models.Model):
+    seller_order = models.ForeignKey(SellerOrder, on_delete=models.CASCADE, related_name="items")
+    variant = models.ForeignKey(Variant, on_delete=models.SET_NULL, null=True)
+    product_name = models.CharField(max_length=200)
+    variant_name = models.CharField(max_length=100)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    quantity = models.PositiveIntegerField()

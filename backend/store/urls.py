@@ -1,0 +1,22 @@
+from django.urls import path
+from rest_framework.routers import DefaultRouter
+
+from . import views
+
+router = DefaultRouter()
+router.register("products", views.ProductViewSet, basename="product")
+router.register("cart", views.CartViewSet, basename="cart")
+router.register("addresses", views.AddressViewSet, basename="address")
+router.register("orders", views.OrderViewSet, basename="order")
+router.register("seller/products", views.SellerProductViewSet, basename="seller-product")
+router.register("seller/orders", views.SellerOrderViewSet, basename="seller-order")
+router.register("admin/users", views.AdminUserViewSet, basename="admin-user")
+router.register("admin/categories", views.AdminCategoryViewSet, basename="admin-category")
+router.register("admin/products", views.AdminProductViewSet, basename="admin-product")
+router.register("admin/orders", views.AdminOrderViewSet, basename="admin-order")
+
+urlpatterns = [
+    path("categories/", views.CategoryList.as_view()),
+    path("seller/upload/", views.UploadView.as_view()),
+    path("admin/stats/", views.AdminStats.as_view()),
+] + router.urls

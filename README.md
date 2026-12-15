@@ -1,0 +1,53 @@
+# Zippkart (Phase 1)
+
+Multi-seller ecommerce: React + Tailwind (frontend), Django REST + PostgreSQL (backend), Cloudinary (images), COD only.
+
+## 1. Backend
+
+```bash
+cd backend
+python -m venv venv
+venv\Scripts\activate          # Windows   (Mac/Linux: source venv/bin/activate)
+pip install -r requirements.txt
+copy .env.example .env         # Mac/Linux: cp .env.example .env   -> then edit .env
+```
+
+In `.env`: set `SECRET_KEY`, `DB_PASSWORD`, and `CLOUDINARY_URL` (from your Cloudinary dashboard,
+looks like `cloudinary://API_KEY:API_SECRET@CLOUD_NAME`). If `CLOUDINARY_URL` is empty, images are
+saved in the local `media/` folder (works only while `DEBUG=True`).
+
+Create the PostgreSQL database once (pgAdmin or `psql`): `CREATE DATABASE zippkart;`
+
+```bash
+python manage.py migrate
+python manage.py seed                # starter categories
+python manage.py createsuperuser     # this becomes your ADMIN login (email + password)
+python manage.py runserver           # http://localhost:8000
+python manage.py test                # optional: run tests
+```
+
+## 2. Frontend
+
+```bash
+cd frontend
+npm install
+copy .env.example .env               # Mac/Linux: cp
+npm run dev                          # http://localhost:5173
+```
+
+## 3. How to use
+
+1. Open the site, click Login > Create account. Choose **Seller** (needs a shop name) or **Customer**.
+2. Login as admin (the superuser) > **Users** > **Approve** the seller. Sellers cannot sell until approved.
+3. Seller: **My Products > Add product** (image upload, variants such as size/colour with their own price and stock).
+4. Customer: browse, search, filter, add to cart, checkout with an address, Cash on Delivery.
+5. One order with products from 2 sellers is split; each seller confirms / ships / delivers only their own part.
+6. Admin: dashboard, approve or block sellers, categories, hide products, view all orders.
+   Django's own panel is at `/django-admin/`.
+
+## Later phases (not built yet)
+Wishlist, reviews and ratings, coupons, return/cancel by customer, seller commission, delivery boy panel.
+
+## Before going live
+Set `DEBUG=False`, a strong `SECRET_KEY`, real `ALLOWED_HOSTS` and `CORS_ORIGINS`, serve Django with gunicorn
+behind HTTPS, and build the frontend with `npm run build` (set `VITE_API_URL` first).
