@@ -1,8 +1,9 @@
 from django.db import transaction
+from django.db.models import Avg
 from rest_framework import serializers
 
 from .services import return_window_open
-from .models import Address, CartItem, Category, Order, OrderItem, Product, SellerOrder, Variant
+from .models import Address, CartItem, Category, Order, OrderItem, Product, Review, SellerOrder, Variant
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -23,11 +24,27 @@ class ProductSerializer(serializers.ModelSerializer):
     variants = serializers.SerializerMethodField()
     category_name = serializers.CharField(source="category.name", read_only=True)
     shop_name = serializers.CharField(source="seller.shop_name", read_only=True)
+    avg_rating = serializers.SerializerMethodField()
+    review_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
         fields = ["id", "name", "description", "image_url", "category", "category_name",
-                  "shop_name", "is_active", "variants"]
+                  "shop_name", "is_active", "avg_rating", "review_count", "variants"]
+
+    def _stats(self, product):
+        # lists are annotated in the view; single products fall back to one small query
+        if not hasattr(product, "avg_rating"):
+            agg = product.reviews.aggregate(avg=Avg("rating"))
+            product.avg_rating, product.review_count = agg["avg"], product.reviews.count()
+        return product
+
+    def get_avg_rating(self, product):
+        value = self._stats(product).avg_rating
+        return round(value, 1) if value else None
+
+    def get_review_count(self, product):
+        return self._stats(product).review_count
 
     def get_variants(self, product):
         return VariantSerializer([v for v in product.variants.all() if v.is_active], many=True).data
@@ -138,3 +155,19 @@ class SellerOrderSerializer(PartSerializer):
 
     def get_next_statuses(self, part):
         return SellerOrder.NEXT[part.status]
+
+
+class ReviewSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source="user.name", read_only=True)
+
+    class Meta:
+        model = Review
+        fields = ["id", "user_name", "rating", "comment", "created_at"]
+        extra_kwargs = {"rating": {"min_value": 1, "max_value": 5}}
+
+
+class AdminReviewSerializer(ReviewSerializer):
+    product_name = serializers.CharField(source="product.name", read_only=True)
+
+    class Meta(ReviewSerializer.Meta):
+        fields = ReviewSerializer.Meta.fields + ["product_name"]

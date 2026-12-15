@@ -90,3 +90,22 @@ export const AddressText = ({ a }) => (
     {a.line}, {a.city}, {a.state} - {a.pincode}
   </p>
 );
+
+export function Stars({ value, count }) {
+  if (!count) return <span className="text-xs text-slate-400">No reviews yet</span>;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs" aria-label={`${value} out of 5 stars, ${count} reviews`}>
+      <span className="rounded bg-green-700 px-1.5 py-0.5 font-bold text-white">{value} ★</span>
+      <span className="text-slate-500">({count})</span>
+    </span>
+  );
+}
+
+export function Heart({ on, onClick }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} aria-label={on ? "Remove from wishlist" : "Add to wishlist"}
+      className={`grid size-9 place-items-center rounded-full bg-white/90 text-xl shadow ${on ? "text-red-600" : "text-slate-400 hover:text-red-500"}`}>
+      {on ? "♥" : "♡"}
+    </button>
+  );
+}

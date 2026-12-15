@@ -1,4 +1,4 @@
-# Zippkart (Phase 2)
+# Zippkart (Phase 3)
 
 Multi-seller ecommerce: React + Tailwind (frontend), Django REST + PostgreSQL (backend), Cloudinary (images), COD only.
 
@@ -51,8 +51,15 @@ npm run dev                          # http://localhost:5173
 - Seller sees the reason and clicks **Accept return** (stock comes back) or **Reject return**.
 - If you already ran Phase 1, just run `python manage.py migrate` again (adds 2 fields).
 
+## Phase 3: wishlist and reviews
+- Customers tap the heart on a product card or product page to save it. All saved items are under **Wishlist** in the menu. Logged-out visitors are sent to login.
+- **Reviews:** only a customer whose order of that product is *delivered* can rate (1 to 5 stars) and comment. One review per product per customer; submitting again edits it.
+- Product cards show the average rating. Sort by **Top rated** on the home page.
+- Admin: **Reviews** page to delete abusive reviews.
+- If you already ran Phase 2, copy the new files over and run `python manage.py migrate` (adds 2 tables).
+
 ## Later phases (not built yet)
-Wishlist, reviews and ratings, coupons, seller commission, delivery boy panel.
+Coupons, seller commission, delivery boy panel.
 
 ## Before going live
 Set `DEBUG=False`, a strong `SECRET_KEY`, real `ALLOWED_HOSTS` and `CORS_ORIGINS`, serve Django with gunicorn

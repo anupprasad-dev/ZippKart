@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { ErrorText, Image, money, Page, useLoad } from "../components/ui.jsx";
+import { useCallback, useEffect } from "react";
+import { date, ErrorText, Heart, Image, money, Page, Pager, Stars, useLoad } from "../components/ui.jsx";
 
 export default function ProductPage() {
   const { id } = useParams();
   const state = useLoad(`/products/${id}/`);
-  const { user, refreshCart } = useAuth();
+  const { user, refreshCart, wishlist, toggleWishlist } = useAuth();
   const navigate = useNavigate();
   const [chosen, setChosen] = useState(null);
   const [message, setMessage] = useState("");
@@ -40,7 +41,13 @@ export default function ProductPage() {
           <Image src={p.image_url} alt={p.name} className="h-72 w-full rounded-lg md:h-96" />
           <div className="space-y-3">
             <p className="text-sm text-slate-500">{p.category_name} · Sold by {p.shop_name}</p>
-            <h1 className="text-2xl font-bold">{p.name}</h1>
+            <div className="flex items-start justify-between gap-2">
+              <h1 className="text-2xl font-bold">{p.name}</h1>
+              {(!user || user.role === "customer") && (
+                <Heart on={wishlist.includes(p.id)} onClick={async () => (await toggleWishlist(p.id)) || navigate("/login", { state: { from: `/product/${id}` } })} />
+              )}
+            </div>
+            <Stars value={p.avg_rating} count={p.review_count} />
             {variant && <p className="text-3xl font-extrabold">{money(variant.price)}</p>}
             <div className="flex flex-wrap gap-2">
               {p.variants.map((v) => (
@@ -66,6 +73,72 @@ export default function ProductPage() {
           </div>
         </div>
       )}
+      {p && <Reviews productId={p.id} onSaved={state.reload} />}
     </Page>
+  );
+}
+
+function Reviews({ productId, onSaved }) {
+  const { user } = useAuth();
+  const [page, setPage] = useState(1);
+  const list = useLoad(`/products/${productId}/reviews/?page=${page}`);
+  const [mine, setMine] = useState(null); // { can_review, review }
+  const [rating, setRating] = useState(5);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const loadMine = useCallback(() => {
+    if (user?.role !== "customer") return;
+    api(`/products/${productId}/my-review/`).then((m) => {
+      setMine(m);
+      if (m.review) setRating(m.review.rating);
+    }).catch(() => {});
+  }, [user, productId]);
+  useEffect(loadMine, [loadMine]);
+
+  const save = async (e) => {
+    e.preventDefault();
+    const comment = e.target.comment.value;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/products/${productId}/reviews/`, { method: "POST", body: { rating, comment } });
+      setPage(1);
+      await Promise.all([list.reload(), onSaved(), loadMine()]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card mt-4 space-y-3">
+      <h2 className="text-lg font-bold">Ratings and reviews</h2>
+      {mine?.can_review && (
+        <form onSubmit={save} key={mine.review?.id || "new"} className="space-y-2 rounded-lg bg-slate-50 p-3">
+          <p className="text-sm font-semibold">{mine.review ? "Edit your review" : "Rate this product"}</p>
+          <div className="flex gap-1" role="radiogroup" aria-label="Rating">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star`}
+                onClick={() => setRating(n)} className={`text-3xl ${n <= rating ? "text-amber-500" : "text-slate-300"}`}>★</button>
+            ))}
+          </div>
+          <textarea name="comment" className="input" rows="3" maxLength={1000} placeholder="Write your review (optional)" defaultValue={mine.review?.comment || ""} />
+          <ErrorText>{error}</ErrorText>
+          <button className="btn" disabled={busy}>{mine.review ? "Update review" : "Submit review"}</button>
+        </form>
+      )}
+      {mine && !mine.can_review && <p className="text-sm text-slate-500">You can review this product after it is delivered to you.</p>}
+      {list.data?.results.length === 0 && <p className="text-sm text-slate-500">No reviews yet.</p>}
+      {list.data?.results.map((r) => (
+        <div key={r.id} className="border-t border-slate-100 pt-3">
+          <p className="text-amber-500" aria-label={`${r.rating} stars`}>{"★".repeat(r.rating)}<span className="text-slate-300">{"★".repeat(5 - r.rating)}</span></p>
+          {r.comment && <p className="whitespace-pre-line text-sm">{r.comment}</p>}
+          <p className="text-xs text-slate-500">{r.user_name} · {date(r.created_at)}</p>
+        </div>
+      ))}
+      <Pager data={list.data} page={page} setPage={setPage} />
+    </section>
   );
 }

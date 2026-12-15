@@ -13,10 +13,13 @@ router.register("seller/orders", views.SellerOrderViewSet, basename="seller-orde
 router.register("admin/users", views.AdminUserViewSet, basename="admin-user")
 router.register("admin/categories", views.AdminCategoryViewSet, basename="admin-category")
 router.register("admin/products", views.AdminProductViewSet, basename="admin-product")
+router.register("admin/reviews", views.AdminReviewViewSet, basename="admin-review")
 router.register("admin/orders", views.AdminOrderViewSet, basename="admin-order")
 
 urlpatterns = [
     path("categories/", views.CategoryList.as_view()),
+    path("wishlist/", views.WishlistView.as_view()),
+    path("wishlist/<int:product_id>/", views.WishlistItemView.as_view()),
     path("seller/upload/", views.UploadView.as_view()),
     path("admin/stats/", views.AdminStats.as_view()),
 ] + router.urls

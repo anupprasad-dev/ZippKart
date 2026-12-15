@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import Category, Order, Product, SellerOrder, Variant
+from .models import Category, Order, OrderItem, Product, Review, SellerOrder, Variant
 
 
 class FlowTests(APITestCase):
@@ -137,3 +137,57 @@ class FlowTests(APITestCase):
             status="delivered", delivered_at=timezone.now() - timedelta(days=8))
         res = self.client.post(f"/api/orders/parts/{part['id']}/return/", {"reason": "late"})
         self.assertEqual(res.status_code, 400)
+
+
+    def deliver(self, variant):
+        order = Order.objects.create(customer=self.customer, shipping_address={}, total=1)
+        part = SellerOrder.objects.create(order=order, seller=variant.product.seller, subtotal=1,
+                                          status="delivered", delivered_at=timezone.now())
+        OrderItem.objects.create(seller_order=part, variant=variant, product_name="x", variant_name="M", price=1, quantity=1)
+
+    def test_wishlist(self):
+        self.login(self.customer)
+        pid = self.variants[0].product_id
+        for _ in range(2):  # twice on purpose
+            self.assertEqual(self.client.put(f"/api/wishlist/{pid}/").status_code, 204)
+        self.assertEqual(len(self.client.get("/api/wishlist/").data), 1)
+        self.assertEqual(self.client.delete(f"/api/wishlist/{pid}/").status_code, 204)
+        self.assertEqual(self.client.get("/api/wishlist/").data, [])
+        self.assertEqual(self.client.put("/api/wishlist/99999/").status_code, 404)
+        self.login(self.sellers[0])
+        self.assertEqual(self.client.put(f"/api/wishlist/{pid}/").status_code, 403)
+
+    def test_review_only_after_delivery_and_once(self):
+        pid = self.variants[0].product_id
+        url = f"/api/products/{pid}/reviews/"
+        self.login(self.customer)
+        self.assertFalse(self.client.get(f"{url[:-8]}my-review/").data["can_review"])
+        self.assertEqual(self.client.post(url, {"rating": 5}).status_code, 403)
+        self.deliver(self.variants[0])
+        self.assertTrue(self.client.get(f"/api/products/{pid}/my-review/").data["can_review"])
+        self.assertEqual(self.client.post(url, {"rating": 6}).status_code, 400)
+        self.assertEqual(self.client.post(url, {"rating": 0}).status_code, 400)
+        self.assertEqual(self.client.post(url, {"rating": 4, "comment": "Nice"}).status_code, 201)
+        self.assertEqual(self.client.post(url, {"rating": 2, "comment": "Changed"}).status_code, 200)  # edit, not duplicate
+        self.assertEqual(Review.objects.count(), 1)
+        self.client.force_authenticate(None)
+        data = self.client.get(url).data
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(data["results"][0]["rating"], 2)
+        product = self.client.get(f"/api/products/{pid}/").data
+        self.assertEqual((product["avg_rating"], product["review_count"]), (2.0, 1))
+        self.assertEqual(self.client.get("/api/products/?sort=rating").data["results"][0]["id"], pid)
+
+    def test_other_products_cannot_be_reviewed_and_admin_can_delete(self):
+        self.deliver(self.variants[0])
+        self.login(self.customer)
+        other = self.variants[1].product_id
+        self.assertEqual(self.client.post(f"/api/products/{other}/reviews/", {"rating": 5}).status_code, 403)
+        self.client.post(f"/api/products/{self.variants[0].product_id}/reviews/", {"rating": 5})
+        review = Review.objects.get()
+        self.assertEqual(self.client.delete(f"/api/admin/reviews/{review.id}/").status_code, 403)
+        admin = User.objects.create_user("a@x.com", "pass-Word-123", name="A", role="admin")
+        self.login(admin)
+        self.assertEqual(self.client.get("/api/admin/reviews/").data["count"], 1)
+        self.assertEqual(self.client.delete(f"/api/admin/reviews/{review.id}/").status_code, 204)
+        self.assertEqual(Review.objects.count(), 0)

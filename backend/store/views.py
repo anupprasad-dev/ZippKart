@@ -1,12 +1,12 @@
 import cloudinary.uploader
 from django.conf import settings
 from django.core.files.storage import default_storage
-from django.db.models import Min, ProtectedError, Q, Sum
+from django.db.models import Avg, Count, F, Min, ProtectedError, Q, Sum
 from django.shortcuts import get_object_or_404
 from PIL import Image
-from rest_framework import generics, viewsets
+from rest_framework import generics, mixins, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,11 +15,13 @@ from accounts.models import User
 from accounts.serializers import UserSerializer
 
 from . import serializers as s
-from .models import Address, CartItem, Category, Order, Product, SellerOrder, Variant
+from .models import Address, CartItem, Category, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer
-from .services import change_status, customer_cancel, customer_return, place_cod_order
+from .services import change_status, customer_cancel, customer_return, has_bought, place_cod_order
 
-PRODUCTS = Product.objects.select_related("category", "seller").prefetch_related("variants")
+PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_related("variants")
+            .annotate(avg_rating=Avg("reviews__rating"), review_count=Count("reviews", distinct=True))
+            .order_by("-created_at", "-id"))  # annotate() drops Meta.ordering, so set it again for stable pages
 ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller")
 
 
@@ -42,6 +44,8 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(Q(name__icontains=search) | Q(description__icontains=search))
         if (category := p.get("category", "")).isdigit():
             qs = qs.filter(category_id=category)
+        if p.get("sort") == "rating":
+            return qs.order_by(F("avg_rating").desc(nulls_last=True), "-id")
         order = {"price": "min_price", "-price": "-min_price"}.get(p.get("sort"))
         if order:
             qs = qs.annotate(min_price=Min("variants__price", filter=Q(variants__is_active=True)))
@@ -49,7 +53,57 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
         return qs
 
 
+    def _visible_product(self):
+        return get_object_or_404(self.get_queryset(), pk=self.kwargs["pk"])
+
+    @action(detail=True, methods=["get", "post"], url_path="reviews")
+    def reviews(self, request, pk=None):
+        product = self._visible_product()
+        if request.method == "GET":
+            page = self.paginate_queryset(product.reviews.select_related("user"))
+            return self.get_paginated_response(s.ReviewSerializer(page, many=True).data)
+        # POST: only a customer who received this product can rate it, once (re-posting edits)
+        if not request.user.is_authenticated or request.user.role != "customer":
+            raise PermissionDenied("Only customers can write reviews.")
+        if not has_bought(request.user, product.id):
+            raise PermissionDenied("You can review a product only after it is delivered to you.")
+        data = s.ReviewSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        review, created = Review.objects.update_or_create(
+            product=product, user=request.user, defaults=data.validated_data)
+        return Response(s.ReviewSerializer(review).data, status=201 if created else 200)
+
+    @action(detail=True, methods=["get"], url_path="my-review", permission_classes=[IsCustomer])
+    def my_review(self, request, pk=None):
+        product = self._visible_product()
+        mine = Review.objects.filter(product=product, user=request.user).first()
+        return Response({"can_review": has_bought(request.user, product.id),
+                         "review": s.ReviewSerializer(mine).data if mine else None})
+
+
 # ---------- customer ----------
+class WishlistView(APIView):
+    permission_classes = [IsCustomer]
+
+    def get(self, request):
+        ids = Wishlist.objects.filter(user=request.user).values_list("product_id", flat=True)
+        products = PRODUCTS.filter(id__in=ids, is_active=True, seller__is_active=True, seller__seller_approved=True)
+        return Response(s.ProductSerializer(products, many=True).data)
+
+
+class WishlistItemView(APIView):
+    permission_classes = [IsCustomer]
+
+    def put(self, request, product_id):
+        product = get_object_or_404(Product, id=product_id, is_active=True, seller__seller_approved=True)
+        Wishlist.objects.get_or_create(user=request.user, product=product)  # adding twice is harmless
+        return Response(status=204)
+
+    def delete(self, request, product_id):
+        Wishlist.objects.filter(user=request.user, product_id=product_id).delete()
+        return Response(status=204)
+
+
 def check_quantity(variant, raw):
     try:
         quantity = int(raw)
@@ -253,6 +307,13 @@ class AdminProductViewSet(viewsets.ReadOnlyModelViewSet):
         product.is_active = not product.is_active
         product.save(update_fields=["is_active"])
         return Response(self.get_serializer(product).data)
+
+
+class AdminReviewViewSet(mixins.DestroyModelMixin, viewsets.ReadOnlyModelViewSet):
+    queryset = Review.objects.select_related("user", "product")
+    serializer_class = s.AdminReviewSerializer
+    permission_classes = [IsAdminRole]
+
 
 
 class AdminOrderViewSet(viewsets.ReadOnlyModelViewSet):

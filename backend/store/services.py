@@ -108,3 +108,9 @@ def customer_return(user, part_id, reason):
     part.return_reason = reason[:300]
     part.save(update_fields=["status", "return_reason"])
     return part
+
+
+def has_bought(user, product_id):
+    """Only customers whose order for this product was delivered may review it."""
+    return SellerOrder.objects.filter(
+        order__customer=user, status="delivered", items__variant__product_id=product_id).exists()

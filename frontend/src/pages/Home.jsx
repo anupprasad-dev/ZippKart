@@ -1,8 +1,11 @@
-import { Link, useSearchParams } from "react-router-dom";
-import { Empty, Image, money, Page, Pager, useLoad } from "../components/ui.jsx";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../auth.jsx";
+import { Empty, Heart, Image, money, Page, Pager, Stars, useLoad } from "../components/ui.jsx";
 
 export default function Home() {
   const [params, setParams] = useSearchParams();
+  const { user, wishlist, toggleWishlist } = useAuth();
+  const navigate = useNavigate();
   const page = Number(params.get("page") || 1);
   const categories = useLoad("/categories/").data || [];
   const state = useLoad(`/products/?${params}`);
@@ -30,20 +33,29 @@ export default function Home() {
             <option value="">Newest first</option>
             <option value="price">Price: low to high</option>
             <option value="-price">Price: high to low</option>
+            <option value="rating">Top rated</option>
           </select>
         }>
         {state.data?.results.length === 0 && <Empty>No products found.</Empty>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           {state.data?.results.map((p) => (
-            <Link key={p.id} to={`/product/${p.id}`} className="card p-3 transition hover:shadow-md">
+            <div key={p.id} className="card relative p-3 transition hover:shadow-md">
+              {(!user || user.role === "customer") && (
+                <div className="absolute right-4 top-4 z-[1]">
+                  <Heart on={wishlist.includes(p.id)} onClick={async () => (await toggleWishlist(p.id)) || navigate("/login")} />
+                </div>
+              )}
+              <Link to={`/product/${p.id}`}>
               <Image src={p.image_url} alt={p.name} className="h-40 w-full rounded-lg" />
               <h2 className="mt-2 line-clamp-2 text-sm font-semibold">{p.name}</h2>
               <p className="text-xs text-slate-500">{p.shop_name}</p>
+              <Stars value={p.avg_rating} count={p.review_count} />
               <p className="mt-1 font-bold">
                 {p.variants.length ? money(Math.min(...p.variants.map((v) => Number(v.price)))) : "Unavailable"}
               </p>
               {p.variants.every((v) => v.stock === 0) && <p className="text-xs font-semibold text-red-600">Out of stock</p>}
-            </Link>
+              </Link>
+            </div>
           ))}
         </div>
         <Pager data={state.data} page={page} setPage={(n) => update("page", String(n))} />

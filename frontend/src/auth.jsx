@@ -8,6 +8,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(!!tokens.get());
   const [cartCount, setCartCount] = useState(0);
+  const [wishlist, setWishlist] = useState([]); // product ids
 
   const refreshCart = useCallback(async () => {
     const items = await api("/cart/");
@@ -17,7 +18,10 @@ export function AuthProvider({ children }) {
   const loadUser = useCallback(async () => {
     const me = await api("/auth/me/");
     setUser(me);
-    if (me.role === "customer") await refreshCart();
+    if (me.role === "customer") {
+      await refreshCart();
+      setWishlist((await api("/wishlist/")).map((p) => p.id));
+    }
     return me;
   }, [refreshCart]);
 
@@ -25,7 +29,22 @@ export function AuthProvider({ children }) {
     tokens.clear();
     setUser(null);
     setCartCount(0);
+    setWishlist([]);
   }, []);
+
+  // returns false if the visitor must log in first
+  const toggleWishlist = async (productId) => {
+    if (!user) return false;
+    if (user.role !== "customer") return true;
+    const on = wishlist.includes(productId);
+    setWishlist(on ? wishlist.filter((i) => i !== productId) : [...wishlist, productId]); // update screen first
+    try {
+      await api(`/wishlist/${productId}/`, { method: on ? "DELETE" : "PUT" });
+    } catch {
+      setWishlist(wishlist); // put it back if the server refused
+    }
+    return true;
+  };
 
   useEffect(() => {
     if (tokens.get()) loadUser().catch(logout).finally(() => setLoading(false));
@@ -41,7 +60,7 @@ export function AuthProvider({ children }) {
 
   if (loading) return <p className="p-10 text-center">Loading...</p>;
   return (
-    <AuthContext.Provider value={{ user, login, logout, loadUser, cartCount, refreshCart }}>
+    <AuthContext.Provider value={{ user, login, logout, loadUser, cartCount, refreshCart, wishlist, toggleWishlist }}>
       {children}
     </AuthContext.Provider>
   );

@@ -129,3 +129,26 @@ export function AdminOrders() {
     </Page>
   );
 }
+
+export function AdminReviews() {
+  const [page, setPage] = useState(1);
+  const state = useLoad(`/admin/reviews/?page=${page}`);
+  const { error, run } = useAction(state.reload);
+  return (
+    <Page title="Reviews" state={state}>
+      <ErrorText>{error}</ErrorText>
+      {state.data?.results.length === 0 && <Empty>No reviews yet.</Empty>}
+      {state.data?.results.map((r) => (
+        <div key={r.id} className="card flex items-start justify-between gap-3">
+          <div>
+            <p className="font-semibold">{r.product_name} <span className="text-amber-600">{"★".repeat(r.rating)}</span></p>
+            <p className="text-sm text-slate-500">by {r.user_name}</p>
+            <p className="text-sm">{r.comment}</p>
+          </div>
+          <button className="btn-light text-red-600" onClick={() => window.confirm("Delete this review?") && run(`/admin/reviews/${r.id}/`, "DELETE")}>Delete</button>
+        </div>
+      ))}
+      <Pager data={state.data} page={page} setPage={setPage} />
+    </Page>
+  );
+}
