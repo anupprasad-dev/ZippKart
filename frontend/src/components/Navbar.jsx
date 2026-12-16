@@ -3,10 +3,11 @@ import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 
 const LINKS = {
+  delivery: [["/delivery", "My Deliveries"]],
   customer: [["/wishlist", "Wishlist"], ["/orders", "My Orders"], ["/cart", "Cart"]],
   seller: [["/seller/products", "My Products"], ["/seller/orders", "Orders"], ["/seller/earnings", "Earnings"]],
   admin: [["/admin", "Dashboard"], ["/admin/users", "Users"], ["/admin/categories", "Categories"],
-          ["/admin/products", "Products"], ["/admin/commission", "Commission"], ["/admin/coupons", "Coupons"], ["/admin/reviews", "Reviews"], ["/admin/orders", "Orders"]],
+          ["/admin/products", "Products"], ["/admin/delivery", "Delivery"], ["/admin/commission", "Commission"], ["/admin/coupons", "Coupons"], ["/admin/reviews", "Reviews"], ["/admin/orders", "Orders"]],
 };
 
 export default function Navbar() {

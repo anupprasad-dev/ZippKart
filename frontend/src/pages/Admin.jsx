@@ -28,7 +28,8 @@ export function AdminDashboard() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {[["Customers", d.customers], ["Sellers", d.sellers], ["Products", d.products], ["Orders", d.orders],
             ["Delivered sales", money(d.delivered_sales)], ["Commission earned", money(d.commission_earned)],
-            ["Commission due", money(d.commission_due)]].map(([label, value]) => (
+            ["Sellers owe Zippkart", money(d.commission_due)], ["Zippkart owes sellers", money(d.payable_to_sellers)],
+            ["Cash with delivery partners", money(d.cash_with_partners)]].map(([label, value]) => (
             <div key={label} className="card">
               <p className="text-sm text-slate-500">{label}</p>
               <p className="text-2xl font-extrabold">{value}</p>
@@ -119,10 +120,27 @@ export function AdminProducts() {
 export function AdminOrders() {
   const [page, setPage] = useState(1);
   const state = useLoad(`/admin/orders/?page=${page}`);
+  const partners = (useLoad("/admin/delivery-partners/").data || []).filter((p) => p.is_active);
+  const { error, run } = useAction(state.reload);
+
+  // admin can hand a confirmed or shipped order to a Zippkart delivery partner
+  const assign = (part) =>
+    ["confirmed", "shipped"].includes(part.status) && (
+      <label className="flex flex-wrap items-center gap-2 text-sm">
+        Delivery partner
+        <select className="input w-auto" value={part.delivery_partner || ""} aria-label={`Delivery partner for order part ${part.id}`}
+          onChange={(e) => run(`/admin/orders/parts/${part.id}/assign/`, "POST", { partner: e.target.value || null })}>
+          <option value="">Seller delivers</option>
+          {partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+    );
+
   return (
     <Page title="All Orders" state={state}>
+      <ErrorText>{error}</ErrorText>
       {state.data?.results.length === 0 && <Empty>No orders yet.</Empty>}
-      {state.data?.results.map((o) => <OrderCard key={o.id} order={o} showCustomer />)}
+      {state.data?.results.map((o) => <OrderCard key={o.id} order={o} showCustomer partExtra={assign} />)}
       <Pager data={state.data} page={page} setPage={setPage} />
     </Page>
   );
@@ -234,12 +252,12 @@ export function AdminCommission() {
   const history = useLoad(`/admin/commission/payments/?page=${page}`);
   const [error, setError] = useState("");
 
-  const record = async (e, seller) => {
+  const record = async (e, seller, direction) => {
     e.preventDefault();
     const form = e.target;
     setError("");
     try {
-      await api("/admin/commission/payments/", { method: "POST", body: { seller, amount: form.amount.value, note: form.note.value } });
+      await api("/admin/commission/payments/", { method: "POST", body: { seller, amount: form.amount.value, note: form.note.value, direction } });
       form.reset();
       await Promise.all([sellers.reload(), history.reload()]);
     } catch (err) {
@@ -249,7 +267,9 @@ export function AdminCommission() {
 
   return (
     <Page title="Seller commission" state={sellers}>
-      <p className="text-sm text-slate-600">Sellers collect cash from customers, so they owe Zippkart the commission on delivered orders. Record each payment you receive.</p>
+      <p className="text-sm text-slate-600">
+        When a seller delivers, they hold the cash and owe Zippkart the commission. When a delivery partner delivers, Zippkart holds the cash and owes the seller the sale minus commission. Record each payment and payout here.
+      </p>
       <ErrorText>{error}</ErrorText>
       {sellers.data?.length === 0 && <Empty>No approved sellers yet.</Empty>}
       {sellers.data?.map((r) => (
@@ -258,17 +278,20 @@ export function AdminCommission() {
             <p className="font-bold">{r.shop_name}</p>
             <p className="text-sm text-slate-500">{r.email}</p>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
             <p>Sales<br /><b>{money(r.sales)}</b></p>
             <p>Commission<br /><b>{money(r.commission)}</b></p>
-            <p>Paid<br /><b>{money(r.paid)}</b></p>
-            <p>{Number(r.due) < 0 ? "Credit" : "Due"}<br /><b className={Number(r.due) > 0 ? "text-amber-700" : ""}>{money(Math.abs(Number(r.due)))}</b></p>
+            <p>Cash held by Zippkart<br /><b>{money(r.partner_cash)}</b></p>
+            <p>Seller paid Zippkart<br /><b>{money(r.paid)}</b></p>
+            <p>Zippkart paid seller<br /><b>{money(r.payouts)}</b></p>
+            <p>{Number(r.due) < 0 ? "Zippkart owes seller" : "Seller owes Zippkart"}<br /><b className={Number(r.due) !== 0 ? "text-amber-700" : ""}>{money(Math.abs(Number(r.due)))}</b></p>
           </div>
-          {Number(r.due) > 0 && (
-            <form onSubmit={(e) => record(e, r.seller)} className="flex flex-col gap-2 sm:flex-row">
-              <input className="input sm:w-40" name="amount" type="number" min="0.01" max={r.due} step="0.01" placeholder="Amount received ₹" required />
+          {Number(r.due) !== 0 && (
+            <form onSubmit={(e) => record(e, r.seller, Number(r.due) > 0 ? "from_seller" : "to_seller")} className="flex flex-col gap-2 sm:flex-row">
+              <input className="input sm:w-44" name="amount" type="number" min="0.01" max={Math.abs(Number(r.due))} step="0.01"
+                placeholder={Number(r.due) > 0 ? "Amount received ₹" : "Amount you paid out ₹"} required />
               <input className="input" name="note" maxLength={200} placeholder="Note (e.g. UPI ref)" />
-              <button className="btn">Record payment</button>
+              <button className="btn">{Number(r.due) > 0 ? "Record payment received" : "Record payout sent"}</button>
             </form>
           )}
         </div>
@@ -277,8 +300,78 @@ export function AdminCommission() {
       {history.data?.results.length === 0 && <Empty>No payments recorded yet.</Empty>}
       {history.data?.results.map((p) => (
         <div key={p.id} className="card flex flex-wrap justify-between gap-2 py-3 text-sm">
-          <span><b>{p.shop_name}</b> paid {money(p.amount)}{p.note && ` · ${p.note}`}</span>
+          <span><b>{p.shop_name}</b> {p.direction === "to_seller" ? "was paid out" : "paid"} {money(p.amount)}{p.note && ` · ${p.note}`}</span>
           <span className="text-slate-500">{date(p.created_at)}</span>
+        </div>
+      ))}
+      <Pager data={history.data} page={page} setPage={setPage} />
+    </Page>
+  );
+}
+
+export function AdminDelivery() {
+  const partners = useLoad("/admin/delivery/");
+  const [page, setPage] = useState(1);
+  const history = useLoad(`/admin/delivery/deposits/?page=${page}`);
+  const [error, setError] = useState("");
+  const both = () => Promise.all([partners.reload(), history.reload()]);
+
+  const call = async (path, method, body, form) => {
+    setError("");
+    try {
+      await api(path, { method, body });
+      form?.reset();
+      await both();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <Page title="Delivery partners" state={partners}>
+      <form onSubmit={(e) => { e.preventDefault(); const f = e.target; call("/admin/delivery-partners/", "POST", { name: f.name_.value, email: f.email.value, password: f.password.value }, f); }}
+        className="card grid gap-3 sm:grid-cols-4">
+        <input className="input" name="name_" placeholder="Name" required />
+        <input className="input" name="email" type="email" placeholder="Email (login)" required />
+        <input className="input" name="password" type="text" minLength={8} placeholder="Password (min 8)" required />
+        <button className="btn">Create partner</button>
+      </form>
+      <p className="text-sm text-slate-600">Partners sign in at the normal Login page. Give each partner their email and password. Cash collected from customers stays "with partner" until you record a deposit.</p>
+      <ErrorText>{error}</ErrorText>
+      {partners.data?.length === 0 && <Empty>No delivery partners yet.</Empty>}
+      {partners.data?.map((p) => (
+        <div key={p.partner} className="card space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-bold">{p.name} {!p.is_active && <span className="text-xs font-normal text-red-600">(blocked)</span>}</p>
+              <p className="text-sm text-slate-500">{p.email}</p>
+            </div>
+            <button className="btn-light" onClick={() => call(`/admin/delivery-partners/${p.partner}/`, "PATCH", { is_active: !p.is_active })}>
+              {p.is_active ? "Block" : "Unblock"}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <p>Delivered<br /><b>{p.delivered}</b></p>
+            <p>Cash collected<br /><b>{money(p.collected)}</b></p>
+            <p>Deposited<br /><b>{money(p.deposited)}</b></p>
+            <p>Cash with partner<br /><b className={Number(p.in_hand) > 0 ? "text-amber-700" : ""}>{money(p.in_hand)}</b></p>
+          </div>
+          {Number(p.in_hand) > 0 && (
+            <form onSubmit={(e) => { e.preventDefault(); const f = e.target; call("/admin/delivery/deposits/", "POST", { partner: p.partner, amount: f.amount.value, note: f.note.value }, f); }}
+              className="flex flex-col gap-2 sm:flex-row">
+              <input className="input sm:w-44" name="amount" type="number" min="0.01" max={p.in_hand} step="0.01" placeholder="Cash received ₹" required />
+              <input className="input" name="note" maxLength={200} placeholder="Note" />
+              <button className="btn">Record deposit</button>
+            </form>
+          )}
+        </div>
+      ))}
+      <h2 className="pt-2 text-lg font-bold">Deposit history</h2>
+      {history.data?.results.length === 0 && <Empty>No deposits recorded yet.</Empty>}
+      {history.data?.results.map((d) => (
+        <div key={d.id} className="card flex flex-wrap justify-between gap-2 py-3 text-sm">
+          <span><b>{d.partner_name}</b> deposited {money(d.amount)}{d.note && ` · ${d.note}`}</span>
+          <span className="text-slate-500">{date(d.created_at)}</span>
         </div>
       ))}
       <Pager data={history.data} page={page} setPage={setPage} />

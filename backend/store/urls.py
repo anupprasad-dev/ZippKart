@@ -15,11 +15,16 @@ router.register("admin/categories", views.AdminCategoryViewSet, basename="admin-
 router.register("admin/products", views.AdminProductViewSet, basename="admin-product")
 router.register("admin/coupons", views.AdminCouponViewSet, basename="admin-coupon")
 router.register("admin/commission/payments", views.AdminCommissionPaymentViewSet, basename="admin-commission-payment")
+router.register("admin/delivery-partners", views.AdminDeliveryPartnerViewSet, basename="admin-delivery-partner")
+router.register("admin/delivery/deposits", views.AdminCashDepositViewSet, basename="admin-cash-deposit")
+router.register("delivery/parts", views.DeliveryPartViewSet, basename="delivery-part")
 router.register("admin/reviews", views.AdminReviewViewSet, basename="admin-review")
 router.register("admin/orders", views.AdminOrderViewSet, basename="admin-order")
 
 urlpatterns = [
     path("categories/", views.CategoryList.as_view()),
+    path("delivery/summary/", views.DeliverySummary.as_view()),
+    path("admin/delivery/", views.AdminDelivery.as_view()),
     path("seller/categories/", views.SellerCategoryList.as_view()),
     path("seller/earnings/", views.SellerEarnings.as_view()),
     path("admin/commission/", views.AdminCommission.as_view()),

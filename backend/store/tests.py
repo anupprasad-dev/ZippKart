@@ -359,3 +359,128 @@ class FlowTests(APITestCase):
         self.assertEqual(self.client.patch(f"/api/admin/categories/{cat.id}/", {"commission_percent": "101"}).status_code, 400)
         cat.refresh_from_db()
         self.assertEqual(cat.commission_percent, Decimal("12.50"))
+
+    # ---------- delivery partners ----------
+    def admin_user(self):
+        return User.objects.create_user("a@x.com", "pass-Word-123", name="A", role="admin")
+
+    def partner(self, email="d@x.com"):
+        return User.objects.create_user(email, "pass-Word-123", name="Dev", role="delivery")
+
+    def test_admin_creates_partner_and_nobody_else_can(self):
+        body = {"name": "Dev", "email": "Dev@x.com", "password": "pass-Word-123"}
+        self.login(self.customer)
+        self.assertEqual(self.client.post("/api/admin/delivery-partners/", body).status_code, 403)
+        self.login(self.admin_user())
+        self.assertEqual(self.client.post("/api/admin/delivery-partners/", {**body, "password": "123"}).status_code, 400)  # weak
+        self.assertEqual(self.client.post("/api/admin/delivery-partners/", {**body, "password": ""}).status_code, 400)
+        res = self.client.post("/api/admin/delivery-partners/", body)
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertNotIn("password", res.data)
+        self.assertEqual(self.client.post("/api/admin/delivery-partners/", body).status_code, 400)  # duplicate email
+        # the public register form still cannot make a partner
+        self.client.force_authenticate(None)
+        bad = self.client.post("/api/auth/register/", {"name": "x", "email": "x@x.com", "password": "pass-Word-123", "role": "delivery"})
+        self.assertEqual(bad.status_code, 400)
+        login = self.client.post("/api/auth/login/", {"email": "dev@x.com", "password": "pass-Word-123"})
+        self.assertEqual(login.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
+        self.assertEqual(self.client.get("/api/auth/me/").data["role"], "delivery")
+        # a blocked partner cannot log in
+        User.objects.filter(email="dev@x.com").update(is_active=False)
+        self.client.credentials()
+        self.assertEqual(self.client.post("/api/auth/login/", {"email": "dev@x.com", "password": "pass-Word-123"}).status_code, 401)
+
+    def test_assign_and_deliver_flow(self):
+        part = self.place(self.customer).data["parts"][0]
+        pid = part["id"]
+        dev, other = self.partner(), self.partner("e@x.com")
+        self.login(self.admin_user())
+        url = f"/api/admin/orders/parts/{pid}/assign/"
+        self.assertEqual(self.client.post(url, {"partner": dev.id}).status_code, 400)  # still 'placed'
+        self.set_status(pid, "confirmed")
+        self.assertEqual(self.client.post(url, {"partner": self.customer.id}).status_code, 400)  # not a partner
+        self.assertEqual(self.client.post(url, {"partner": 99999}).status_code, 400)
+        res = self.client.post(url, {"partner": dev.id})
+        self.assertEqual((res.status_code, res.data["delivery_partner_name"]), (200, "Dev"))
+
+        seller = SellerOrder.objects.get(id=pid).seller
+        self.login(dev)
+        self.assertEqual(self.client.post(f"/api/delivery/parts/{pid}/deliver/").status_code, 400)  # seller has not shipped
+        self.login(seller)
+        self.client.post(f"/api/seller/orders/{pid}/status/", {"status": "shipped"})
+        row = self.client.get("/api/seller/orders/").data["results"][0]
+        self.assertNotIn("delivered", row["next_statuses"])
+        self.assertEqual(self.client.post(f"/api/seller/orders/{pid}/status/", {"status": "delivered"}).status_code, 400)
+
+        self.login(other)
+        self.assertEqual(self.client.post(f"/api/delivery/parts/{pid}/deliver/").status_code, 404)  # someone else's job
+        self.assertEqual(self.client.get("/api/delivery/parts/").data["count"], 0)
+        self.login(dev)
+        listed = self.client.get("/api/delivery/parts/").data["results"][0]
+        self.assertEqual(listed["shipping_address"]["city"], "b")  # partner can see where to go
+        self.assertTrue(listed["can_deliver"])
+        res = self.client.post(f"/api/delivery/parts/{pid}/deliver/")
+        self.assertEqual((res.status_code, res.data["status"]), (200, "delivered"))
+        self.assertEqual(self.client.post(f"/api/delivery/parts/{pid}/deliver/").status_code, 400)  # not twice
+        self.assertEqual(self.client.get("/api/delivery/parts/?done=1").data["count"], 1)
+        self.assertEqual(self.client.get("/api/delivery/summary/").data["in_hand"], Decimal(part["subtotal"]))
+        self.login(self.customer)  # customer sees who delivered
+        shown = [p for p in self.client.get("/api/orders/").data["results"][0]["parts"] if p["id"] == pid][0]
+        self.assertEqual(shown["delivery_partner_name"], "Dev")
+
+    def test_unassigned_orders_still_delivered_by_seller(self):
+        part = self.place(self.customer).data["parts"][0]
+        self.set_status(part["id"], "shipped")
+        seller = SellerOrder.objects.get(id=part["id"]).seller
+        self.login(seller)
+        self.assertEqual(self.client.post(f"/api/seller/orders/{part['id']}/status/", {"status": "delivered"}).status_code, 200)
+
+    def test_cash_deposits(self):
+        part = self.place(self.customer).data["parts"][0]
+        dev = self.partner()
+        SellerOrder.objects.filter(id=part["id"]).update(
+            status="delivered", delivery_partner=dev, delivered_at=timezone.now(), cash_collected_at=timezone.now())
+        amount = Decimal(part["subtotal"])
+        self.login(self.admin_user())
+        row = next(r for r in self.client.get("/api/admin/delivery/").data if r["partner"] == dev.id)
+        self.assertEqual((row["collected"], row["in_hand"], row["delivered"]), (amount, amount, 1))
+        deposit = {"partner": dev.id, "amount": str(amount + 1)}
+        self.assertEqual(self.client.post("/api/admin/delivery/deposits/", deposit).status_code, 400)  # more than held
+        self.assertEqual(self.client.post("/api/admin/delivery/deposits/", {**deposit, "amount": "100", "note": "cash"}).status_code, 201)
+        self.assertEqual(self.client.get("/api/admin/stats/").data["cash_with_partners"], amount - 100)
+        self.assertEqual(self.client.get("/api/admin/delivery/deposits/").data["count"], 1)
+        self.login(dev)
+        self.assertEqual(self.client.post("/api/admin/delivery/deposits/", deposit).status_code, 403)
+
+    def test_partner_delivery_makes_zippkart_owe_the_seller(self):
+        part = self.place(self.customer).data["parts"][0]  # the 400 part, commission 40
+        dev = self.partner()
+        SellerOrder.objects.filter(id=part["id"]).update(
+            status="delivered", delivery_partner=dev, delivered_at=timezone.now(), cash_collected_at=timezone.now())
+        sale = Decimal(part["subtotal"])
+        commission = sale / 10
+        seller = SellerOrder.objects.get(id=part["id"]).seller
+        self.login(seller)
+        mine = self.client.get("/api/seller/earnings/").data
+        self.assertEqual((mine["partner_cash"], mine["due"]), (sale, commission - sale))  # Zippkart holds the cash
+        self.login(self.admin_user())
+        pay = {"seller": seller.id, "amount": "10"}
+        self.assertEqual(self.client.post("/api/admin/commission/payments/", pay).status_code, 400)  # seller owes nothing
+        too_much = {**pay, "direction": "to_seller", "amount": str(sale)}
+        self.assertEqual(self.client.post("/api/admin/commission/payments/", too_much).status_code, 400)  # only sale - commission
+        ok = {**pay, "direction": "to_seller", "amount": str(sale - commission)}
+        self.assertEqual(self.client.post("/api/admin/commission/payments/", ok).status_code, 201)
+        row = next(r for r in self.client.get("/api/admin/commission/").data if r["seller"] == seller.id)
+        self.assertEqual((row["payouts"], row["due"]), (sale - commission, Decimal("0")))
+        self.assertEqual(self.client.get("/api/admin/stats/").data["payable_to_sellers"], 0)
+
+    def test_delivery_permissions(self):
+        dev = self.partner()
+        for user in (self.customer, self.sellers[0]):
+            self.login(user)
+            self.assertEqual(self.client.get("/api/delivery/parts/").status_code, 403)
+            self.assertEqual(self.client.get("/api/delivery/summary/").status_code, 403)
+        self.login(dev)
+        for url in ["/api/admin/stats/", "/api/seller/orders/", "/api/orders/", "/api/cart/", "/api/admin/orders/"]:
+            self.assertEqual(self.client.get(url).status_code, 403, url)

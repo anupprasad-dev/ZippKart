@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from django.db.models import Avg
 from rest_framework import serializers
@@ -7,7 +9,7 @@ from rest_framework import serializers
 from .services import return_window_open
 from accounts.models import User
 
-from .models import Address, CartItem, Category, CommissionPayment, Coupon, Order, OrderItem, Product, Review, SellerOrder, Variant
+from .models import Address, CartItem, CashDeposit, Category, CommissionPayment, Coupon, Order, OrderItem, Product, Review, SellerOrder, Variant
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -126,10 +128,13 @@ class PartSerializer(serializers.ModelSerializer):
     shop_name = serializers.CharField(source="seller.shop_name", read_only=True)
     can_cancel = serializers.SerializerMethodField()
     can_return = serializers.SerializerMethodField()
+    delivery_partner = serializers.IntegerField(source="delivery_partner_id", read_only=True)
+    delivery_partner_name = serializers.CharField(source="delivery_partner.name", read_only=True, default="")
 
     class Meta:
         model = SellerOrder
-        fields = ["id", "shop_name", "status", "subtotal", "discount", "items", "return_reason", "can_cancel", "can_return"]
+        fields = ["id", "shop_name", "status", "subtotal", "discount", "items", "return_reason", "can_cancel", "can_return",
+                  "delivery_partner", "delivery_partner_name"]
 
     def get_can_cancel(self, part):
         return part.status in ("placed", "confirmed")
@@ -158,7 +163,8 @@ class SellerOrderSerializer(PartSerializer):
         fields = PartSerializer.Meta.fields + ["order_id", "created_at", "shipping_address", "next_statuses", "commission"]
 
     def get_next_statuses(self, part):
-        return SellerOrder.NEXT[part.status]
+        # when a Zippkart delivery partner is assigned, only the partner can mark it delivered
+        return [x for x in SellerOrder.NEXT[part.status] if not (x == "delivered" and part.delivery_partner_id)]
 
 
 class ReviewSerializer(serializers.ModelSerializer):
@@ -224,7 +230,69 @@ class CommissionPaymentSerializer(serializers.ModelSerializer):
     seller = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(role="seller"))
     shop_name = serializers.CharField(source="seller.shop_name", read_only=True)
     amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+    direction = serializers.ChoiceField(choices=CommissionPayment.Direction.choices, default="from_seller")
 
     class Meta:
         model = CommissionPayment
-        fields = ["id", "seller", "shop_name", "amount", "note", "created_at"]
+        fields = ["id", "seller", "shop_name", "amount", "direction", "note", "created_at"]
+
+
+class DeliveryPartSerializer(serializers.ModelSerializer):
+    """What a delivery partner sees: where to go, what to collect. Only for parts assigned to them."""
+    order_id = serializers.IntegerField(read_only=True)
+    shop_name = serializers.CharField(source="seller.shop_name", read_only=True)
+    items = OrderItemSerializer(many=True, read_only=True)
+    shipping_address = serializers.JSONField(source="order.shipping_address", read_only=True)
+    created_at = serializers.DateTimeField(source="order.created_at", read_only=True)
+    can_deliver = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SellerOrder
+        fields = ["id", "order_id", "shop_name", "status", "subtotal", "items", "shipping_address",
+                  "created_at", "cash_collected_at", "can_deliver"]
+
+    def get_can_deliver(self, part):
+        return part.status == "shipped"
+
+
+class DeliveryPartnerSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "email", "name", "is_active", "password"]
+        extra_kwargs = {"email": {"validators": []}, "password": {"required": False}}
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email=value).exclude(pk=self.instance.pk if self.instance else None).exists():
+            raise serializers.ValidationError("This email is already registered.")
+        return value
+
+    def validate(self, data):
+        if not self.instance and not data.get("password"):
+            raise serializers.ValidationError({"password": "Password is required."})
+        if data.get("password"):
+            try:
+                validate_password(data["password"], User(email=data.get("email", ""), name=data.get("name", "")))
+            except DjangoValidationError as e:
+                raise serializers.ValidationError({"password": e.messages})
+        return data
+
+    def create(self, data):
+        data.pop("is_active", None)  # a new partner is always active (HTML form posts send a missing checkbox as False)
+        return User.objects.create_user(role="delivery", **data)
+
+    def update(self, partner, data):
+        data.pop("password", None)  # passwords are not changed from here
+        return super().update(partner, data)
+
+
+class CashDepositSerializer(serializers.ModelSerializer):
+    partner = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(role="delivery"))
+    partner_name = serializers.CharField(source="partner.name", read_only=True)
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+
+    class Meta:
+        model = CashDeposit
+        fields = ["id", "partner", "partner_name", "amount", "note", "created_at"]

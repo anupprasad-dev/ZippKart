@@ -2,13 +2,13 @@ from datetime import timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import F, Sum
+from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
 from accounts.models import User
 
-from .models import (Address, CartItem, CommissionPayment, Coupon, CouponUse, Order, OrderItem,
+from .models import (Address, CartItem, CashDeposit, CommissionPayment, Coupon, CouponUse, Order, OrderItem,
                      SellerOrder, Variant)
 
 
@@ -65,34 +65,113 @@ EARNED = ("delivered", "return_rejected")
 
 
 def commission_ledger(seller_id=None):
-    """{seller_id: {sales, commission, paid, due}}. A negative due means the seller paid too much and is owed credit."""
+    """Per seller: {sales, commission, partner_cash, paid, payouts, due}.
+
+    due > 0: the seller owes Zippkart (they hold cash from their own deliveries and owe the commission).
+    due < 0: Zippkart owes the seller (a delivery partner collected the cash, so Zippkart holds it).
+        due = commission - partner_cash - paid + payouts
+    """
     parts = SellerOrder.objects.filter(status__in=EARNED)
     payments = CommissionPayment.objects.all()
     if seller_id is not None:
         parts, payments = parts.filter(seller_id=seller_id), payments.filter(seller_id=seller_id)
     zero = Decimal("0")
     rows = {}
-    for r in parts.order_by().values("seller_id").annotate(sales=Sum("subtotal"), commission=Sum("commission")):
-        rows[r["seller_id"]] = {"sales": r["sales"], "commission": r["commission"], "paid": zero}
-    for r in payments.order_by().values("seller_id").annotate(paid=Sum("amount")):
-        rows.setdefault(r["seller_id"], {"sales": zero, "commission": zero, "paid": zero})["paid"] = r["paid"]
-    for row in rows.values():
-        row["due"] = row["commission"] - row["paid"]
+
+    def row(sid):
+        return rows.setdefault(sid, {"sales": zero, "commission": zero, "partner_cash": zero, "paid": zero, "payouts": zero})
+
+    for r in parts.order_by().values("seller_id").annotate(
+            sales=Sum("subtotal"), commission=Sum("commission"),
+            partner_cash=Sum("subtotal", filter=Q(delivery_partner__isnull=False))):
+        row(r["seller_id"]).update(sales=r["sales"], commission=r["commission"], partner_cash=r["partner_cash"] or zero)
+    for r in payments.order_by().values("seller_id", "direction").annotate(total=Sum("amount")):
+        row(r["seller_id"])["paid" if r["direction"] == "from_seller" else "payouts"] = r["total"]
+    for r in rows.values():
+        r["due"] = r["commission"] - r["partner_cash"] - r["paid"] + r["payouts"]
     return rows
 
 
 def ledger_row(seller_id):
     zero = Decimal("0")
-    return commission_ledger(seller_id).get(seller_id, {"sales": zero, "commission": zero, "paid": zero, "due": zero})
+    empty = {"sales": zero, "commission": zero, "partner_cash": zero, "paid": zero, "payouts": zero, "due": zero}
+    return commission_ledger(seller_id).get(seller_id, empty)
 
 
 @transaction.atomic
-def record_commission_payment(seller, amount, note, admin):
+def record_commission_payment(seller, amount, note, admin, direction="from_seller"):
     User.objects.select_for_update().get(pk=seller.pk)  # one payment at a time per seller
     due = ledger_row(seller.pk)["due"]
-    if amount > max(due, Decimal("0")):
-        raise ValidationError({"amount": f"This seller only owes Rs {max(due, Decimal('0'))}."})
-    return CommissionPayment.objects.create(seller=seller, amount=amount, note=note, recorded_by=admin)
+    limit = max(due, Decimal("0")) if direction == "from_seller" else max(-due, Decimal("0"))
+    if amount > limit:
+        who = "owes Zippkart" if direction == "from_seller" else "is owed by Zippkart"
+        raise ValidationError({"amount": f"This seller only {who} Rs {limit}."})
+    return CommissionPayment.objects.create(seller=seller, amount=amount, note=note, recorded_by=admin, direction=direction)
+
+
+# ---------- delivery partners ----------
+def partner_cash(partner_id=None):
+    """Per partner: {collected, deposited, in_hand, delivered}. Cash stays 'in hand' until admin records a deposit."""
+    parts = SellerOrder.objects.filter(cash_collected_at__isnull=False)
+    deposits = CashDeposit.objects.all()
+    if partner_id is not None:
+        parts, deposits = parts.filter(delivery_partner_id=partner_id), deposits.filter(partner_id=partner_id)
+    zero = Decimal("0")
+    rows = {}
+
+    def row(pid):
+        return rows.setdefault(pid, {"collected": zero, "deposited": zero, "delivered": 0})
+
+    for r in parts.order_by().values("delivery_partner_id").annotate(total=Sum("subtotal"), n=Count("id")):
+        row(r["delivery_partner_id"]).update(collected=r["total"], delivered=r["n"])
+    for r in deposits.order_by().values("partner_id").annotate(total=Sum("amount")):
+        row(r["partner_id"])["deposited"] = r["total"]
+    for r in rows.values():
+        r["in_hand"] = r["collected"] - r["deposited"]
+    return rows
+
+
+def partner_row(partner_id):
+    zero = Decimal("0")
+    return partner_cash(partner_id).get(partner_id, {"collected": zero, "deposited": zero, "in_hand": zero, "delivered": 0})
+
+
+@transaction.atomic
+def record_cash_deposit(partner, amount, note, admin):
+    User.objects.select_for_update().get(pk=partner.pk)
+    in_hand = partner_row(partner.pk)["in_hand"]
+    if amount > max(in_hand, Decimal("0")):
+        raise ValidationError({"amount": f"This partner holds only Rs {max(in_hand, Decimal('0'))}."})
+    return CashDeposit.objects.create(partner=partner, amount=amount, note=note, recorded_by=admin)
+
+
+@transaction.atomic
+def assign_partner(part_id, partner):
+    part = SellerOrder.objects.select_for_update().filter(id=part_id).first()
+    if not part:
+        raise NotFound("Order not found.")
+    if part.status not in ("confirmed", "shipped"):
+        raise ValidationError({"detail": "Only confirmed or shipped orders can be given to a delivery partner."})
+    if partner is not None and not (partner.role == "delivery" and partner.is_active):
+        raise ValidationError({"detail": "Choose an active delivery partner."})
+    part.delivery_partner = partner
+    part.save(update_fields=["delivery_partner"])
+    return part
+
+
+@transaction.atomic
+def partner_deliver(partner, part_id):
+    part = SellerOrder.objects.select_for_update().filter(id=part_id, delivery_partner=partner).first()
+    if not part:
+        raise NotFound("Order not found.")
+    if part.status == "confirmed":
+        raise ValidationError({"detail": "The seller has not shipped this order yet."})
+    if part.status != "shipped":
+        raise ValidationError({"detail": "This order cannot be delivered now."})
+    now = timezone.now()
+    part.status, part.delivered_at, part.cash_collected_at = "delivered", now, now
+    part.save(update_fields=["status", "delivered_at", "cash_collected_at"])
+    return part
 
 
 def release_coupon_if_all_cancelled(order):
@@ -173,6 +252,8 @@ def change_status(part_id, new_status):
     part = SellerOrder.objects.select_for_update().get(id=part_id)
     if new_status not in SellerOrder.NEXT[part.status]:
         raise ValidationError({"detail": f"Cannot change {part.status} to {new_status}."})
+    if new_status == "delivered" and part.delivery_partner_id:
+        raise ValidationError({"detail": "A Zippkart delivery partner will deliver this order."})
     if new_status in ("cancelled", "returned"):
         _restock(part)
     if new_status == "delivered":

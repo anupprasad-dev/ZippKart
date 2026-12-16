@@ -44,7 +44,7 @@ function PartActions({ part, onChanged }) {
   );
 }
 
-export function OrderCard({ order, showCustomer, onChanged }) {
+export function OrderCard({ order, showCustomer, onChanged, partExtra }) {
   return (
     <article className="card space-y-3">
       <div className="flex flex-wrap justify-between gap-2">
@@ -61,6 +61,8 @@ export function OrderCard({ order, showCustomer, onChanged }) {
           <div className="flex justify-between text-sm"><span>Sold by <b>{part.shop_name}</b></span><Status value={part.status} /></div>
           <Items items={part.items} />
           <DiscountLine value={part.discount} />
+          {part.delivery_partner_name && <p className="text-sm text-slate-600">Delivery by <b>{part.delivery_partner_name}</b></p>}
+          {partExtra?.(part)}
           {onChanged && <PartActions part={part} onChanged={onChanged} />}
         </div>
       ))}

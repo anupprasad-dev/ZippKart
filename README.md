@@ -1,4 +1,4 @@
-# Zippkart (Phase 5)
+# Zippkart (Phase 6)
 
 Multi-seller ecommerce: React + Tailwind (frontend), Django REST + PostgreSQL (backend), Cloudinary (images), COD only.
 
@@ -73,9 +73,13 @@ npm run dev                          # http://localhost:5173
 - Seller > **Earnings** shows delivered sales, commission, their own earnings and what they still owe. Sellers also see the commission % when adding a product. Customers never see commission.
 - If you already ran Phase 4, copy the new files over and run `python manage.py migrate`. Old orders get commission 0 (they were placed before commission existed).
 
-## Later phases (not built yet)
-Delivery boy panel, seller-made coupons.
+## Phase 6: delivery partners
+- Admin > **Delivery**: create a delivery partner (name, email, password). Partners sign in on the normal Login page and land on **My Deliveries**. Admin can block a partner. A partner cannot be created from the public register form.
+- Admin > **Orders**: once a seller has confirmed an order, pick a **Delivery partner** for it (or leave "Seller delivers"). The seller then marks it **shipped** when handing it over.
+- The partner sees only their own orders: pick-up shop, items, customer name, phone, address and the cash to collect. They press **Delivered, cash collected**. The seller can no longer mark a partner's order delivered.
+- **Cash:** cash a partner collects stays "with partner" until admin records a **deposit** (Admin > Delivery). A deposit larger than the cash held is refused.
+- **Money between Zippkart and sellers:** when the seller delivers, they keep the cash and owe Zippkart the commission (as in Phase 5). When a partner delivers, Zippkart holds the cash and owes the seller the sale minus commission. Admin > **Commission** shows who owes whom and records either a payment received or a payout sent. Neither can be larger than what is owed.
+- If you already ran Phase 5, copy the new files over and run `python manage.py migrate`. Existing orders keep working as seller-delivered.
 
-## Before going live
-Set `DEBUG=False`, a strong `SECRET_KEY`, real `ALLOWED_HOSTS` and `CORS_ORIGINS`, serve Django with gunicorn
-behind HTTPS, and build the frontend with `npm run build` (set `VITE_API_URL` first).
+## Later phases (not built yet)
+Seller-made coupons, refunds for returned COD orders, notifications (email/SMS).

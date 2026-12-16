@@ -21,6 +21,7 @@ class User(AbstractUser):
         CUSTOMER = "customer"
         SELLER = "seller"
         ADMIN = "admin"
+        DELIVERY = "delivery"  # created by admin only
 
     username = None
     email = models.EmailField(unique=True)

@@ -139,6 +139,9 @@ class SellerOrder(models.Model):
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)  # what this seller collects (after discount share)
     discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     commission = models.DecimalField(max_digits=12, decimal_places=2, default=0)  # Zippkart's cut of this part
+    # When set, a Zippkart delivery partner (not the seller) delivers this part and collects the COD cash.
+    delivery_partner = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="deliveries")
+    cash_collected_at = models.DateTimeField(null=True, blank=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
     return_reason = models.CharField(max_length=300, blank=True)
 
@@ -187,8 +190,26 @@ class CouponUse(models.Model):
 
 
 class CommissionPayment(models.Model):
-    """Money a seller has handed over to Zippkart for commission. Recorded by admin, never edited."""
+    """Money moving between a seller and Zippkart. Recorded by admin, never edited.
+    from_seller: seller pays commission to Zippkart.  to_seller: Zippkart pays the seller cash it collected for them."""
+    class Direction(models.TextChoices):
+        FROM_SELLER = "from_seller"
+        TO_SELLER = "to_seller"
+
+    direction = models.CharField(max_length=12, choices=Direction.choices, default=Direction.FROM_SELLER)
     seller = models.ForeignKey(User, on_delete=models.PROTECT, related_name="commission_payments")
+    amount = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0.01)])
+    note = models.CharField(max_length=200, blank=True)
+    recorded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+
+class CashDeposit(models.Model):
+    """COD cash a delivery partner handed over to Zippkart. Recorded by admin, never edited."""
+    partner = models.ForeignKey(User, on_delete=models.PROTECT, related_name="cash_deposits")
     amount = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0.01)])
     note = models.CharField(max_length=200, blank=True)
     recorded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")

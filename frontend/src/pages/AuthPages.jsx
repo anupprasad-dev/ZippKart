@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { ErrorText } from "../components/ui.jsx";
 
-const HOME = { customer: "/", seller: "/seller/products", admin: "/admin" };
+const HOME = { customer: "/", seller: "/seller/products", admin: "/admin", delivery: "/delivery" };
 
 function useSubmit(action) {
   const [error, setError] = useState("");

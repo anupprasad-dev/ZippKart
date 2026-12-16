@@ -1,9 +1,10 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth.jsx";
 import Navbar from "./components/Navbar.jsx";
-import { AdminCategories, AdminCommission, AdminCoupons, AdminDashboard, AdminOrders, AdminProducts, AdminReviews, AdminUsers } from "./pages/Admin.jsx";
+import { AdminCategories, AdminCommission, AdminCoupons, AdminDashboard, AdminDelivery, AdminOrders, AdminProducts, AdminReviews, AdminUsers } from "./pages/Admin.jsx";
 import { Login, Register } from "./pages/AuthPages.jsx";
 import Cart from "./pages/Cart.jsx";
+import Delivery from "./pages/Delivery.jsx";
 import Checkout from "./pages/Checkout.jsx";
 import Home from "./pages/Home.jsx";
 import Orders from "./pages/Orders.jsx";
@@ -28,7 +29,8 @@ export default function App() {
     ["/cart", "customer", <Cart />], ["/wishlist", "customer", <Wishlist />], ["/checkout", "customer", <Checkout />], ["/orders", "customer", <Orders />],
     ["/seller/products", "seller", <SellerProducts />], ["/seller/orders", "seller", <SellerOrders />], ["/seller/earnings", "seller", <SellerEarnings />],
     ["/admin", "admin", <AdminDashboard />], ["/admin/users", "admin", <AdminUsers />],
-    ["/admin/categories", "admin", <AdminCategories />], ["/admin/products", "admin", <AdminProducts />], ["/admin/commission", "admin", <AdminCommission />], ["/admin/coupons", "admin", <AdminCoupons />], ["/admin/reviews", "admin", <AdminReviews />],
+    ["/admin/categories", "admin", <AdminCategories />], ["/admin/products", "admin", <AdminProducts />], ["/admin/commission", "admin", <AdminCommission />], ["/admin/delivery", "admin", <AdminDelivery />],
+    ["/delivery", "delivery", <Delivery />], ["/admin/coupons", "admin", <AdminCoupons />], ["/admin/reviews", "admin", <AdminReviews />],
     ["/admin/orders", "admin", <AdminOrders />],
   ];
   return (

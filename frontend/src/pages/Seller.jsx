@@ -147,6 +147,9 @@ export function SellerOrders() {
           </div>
           <Items items={part.items} />
           <DiscountLine value={part.discount} label="Coupon discount (customer pays less)" />
+          {part.delivery_partner_name && (
+            <p className="rounded-lg bg-blue-50 p-2 text-sm">Zippkart delivery partner <b>{part.delivery_partner_name}</b> will deliver this order and collect the cash. Mark it shipped when you hand it over.</p>
+          )}
           {part.return_reason && <p className="rounded-lg bg-orange-50 p-2 text-sm">Customer return reason: {part.return_reason}</p>}
           <p className="text-right font-bold">Collect (COD): {money(part.subtotal)}</p>
           <p className="text-right text-xs text-slate-500">Zippkart commission on this order: {money(part.commission)}</p>
@@ -171,8 +174,10 @@ export function SellerEarnings() {
     ["Delivered sales", money(d.sales), "Orders delivered to customers"],
     ["Commission", money(d.commission), "Zippkart's share of those sales"],
     ["Your earnings", money(d.sales - d.commission), "Sales minus commission"],
-    ["Already paid to Zippkart", money(d.paid), "Recorded by admin"],
-    [due < 0 ? "Zippkart owes you" : "You owe Zippkart", money(Math.abs(due)), due < 0 ? "You paid more than needed" : "Commission still to be paid"],
+    ["Cash Zippkart collected for you", money(d.partner_cash), "Delivered by Zippkart partners"],
+    ["You paid Zippkart", money(d.paid), "Recorded by admin"],
+    ["Zippkart paid you", money(d.payouts), "Recorded by admin"],
+    [due < 0 ? "Zippkart owes you" : "You owe Zippkart", money(Math.abs(due)), due < 0 ? "Payout waiting for you" : "Commission still to be paid"],
     ["Orders in progress", money(d.pending_sales), "Not delivered yet, no commission yet"],
   ];
   return (
@@ -187,8 +192,9 @@ export function SellerEarnings() {
         ))}
       </div>
       <p className="card text-sm text-slate-600">
-        Customers pay you directly (Cash on Delivery). Zippkart's commission is charged only on delivered orders, after any coupon discount.
-        Cancelled and returned orders carry no commission. Pay the amount you owe to Zippkart and the admin will record it here.
+        When you deliver yourself, the customer pays you cash and you owe Zippkart the commission. When a Zippkart delivery partner delivers,
+        Zippkart collects the cash and pays you the sale amount minus commission. Commission is charged only on delivered orders, after any coupon discount;
+        cancelled and returned orders carry none. The admin records every payment here.
       </p>
     </Page>
   );
