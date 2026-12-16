@@ -16,9 +16,9 @@ from accounts.models import User
 from accounts.serializers import UserSerializer
 
 from . import serializers as s
-from .models import Address, CartItem, Category, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
+from .models import Address, CartItem, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer
-from .services import (change_status, customer_cancel, customer_return, evaluate_coupon, find_coupon,
+from .services import (EARNED, commission_ledger, ledger_row, record_commission_payment, change_status, customer_cancel, customer_return, evaluate_coupon, find_coupon,
                        has_bought, place_cod_order)
 
 PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_related("variants")
@@ -260,6 +260,47 @@ class SellerOrderViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 # ---------- admin ----------
+class SellerCategoryList(generics.ListAPIView):
+    """Sellers can see each category's commission rate before they list a product."""
+    queryset = Category.objects.all()
+    serializer_class = s.SellerCategorySerializer
+    permission_classes = [IsApprovedSeller]
+    pagination_class = None
+
+
+class SellerEarnings(APIView):
+    permission_classes = [IsApprovedSeller]
+
+    def get(self, request):
+        pending = SellerOrder.objects.filter(seller=request.user, status__in=["placed", "confirmed", "shipped"])
+        return Response({**ledger_row(request.user.id),
+                         "pending_sales": pending.aggregate(t=Sum("subtotal"))["t"] or 0})
+
+
+class AdminCommission(APIView):
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        ledger = commission_ledger()
+        zero = {"sales": 0, "commission": 0, "paid": 0, "due": 0}
+        sellers = User.objects.filter(role="seller", seller_approved=True).order_by("shop_name")
+        return Response([{"seller": u.id, "shop_name": u.shop_name, "email": u.email, **ledger.get(u.id, zero)}
+                         for u in sellers])
+
+
+class AdminCommissionPaymentViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    queryset = CommissionPayment.objects.select_related("seller")
+    serializer_class = s.CommissionPaymentSerializer
+    permission_classes = [IsAdminRole]
+
+    def create(self, request):
+        data = self.get_serializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        v = data.validated_data
+        payment = record_commission_payment(v["seller"], v["amount"], v.get("note", ""), request.user)
+        return Response(self.get_serializer(payment).data, status=201)
+
+
 class AdminStats(APIView):
     permission_classes = [IsAdminRole]
 
@@ -271,6 +312,8 @@ class AdminStats(APIView):
             "products": Product.objects.filter(is_active=True).count(),
             "orders": Order.objects.count(),
             "delivered_sales": sales,
+            "commission_earned": sum(r["commission"] for r in commission_ledger().values()),
+            "commission_due": sum(r["due"] for r in commission_ledger().values()),
         })
 
 
@@ -303,7 +346,7 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
 
 class AdminCategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all()
-    serializer_class = s.CategorySerializer
+    serializer_class = s.AdminCategorySerializer
     permission_classes = [IsAdminRole]
     pagination_class = None
 

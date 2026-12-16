@@ -7,6 +7,9 @@ User = settings.AUTH_USER_MODEL
 
 class Category(models.Model):
     name = models.CharField(max_length=60, unique=True)
+    # Zippkart's cut of every sale in this category. Copied onto each order item, so changing it affects new orders only.
+    commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=10,
+                                             validators=[MinValueValidator(0), MaxValueValidator(100)])
 
     class Meta:
         ordering = ["name"]
@@ -135,6 +138,7 @@ class SellerOrder(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PLACED)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)  # what this seller collects (after discount share)
     discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    commission = models.DecimalField(max_digits=12, decimal_places=2, default=0)  # Zippkart's cut of this part
     delivered_at = models.DateTimeField(null=True, blank=True)
     return_reason = models.CharField(max_length=300, blank=True)
 
@@ -149,6 +153,7 @@ class OrderItem(models.Model):
     variant_name = models.CharField(max_length=100)
     price = models.DecimalField(max_digits=10, decimal_places=2)
     quantity = models.PositiveIntegerField()
+    commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
 
 
 class Wishlist(models.Model):
@@ -179,3 +184,15 @@ class CouponUse(models.Model):
     coupon = models.ForeignKey(Coupon, on_delete=models.CASCADE, related_name="uses")
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="coupon_uses")
     order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="coupon_use")
+
+
+class CommissionPayment(models.Model):
+    """Money a seller has handed over to Zippkart for commission. Recorded by admin, never edited."""
+    seller = models.ForeignKey(User, on_delete=models.PROTECT, related_name="commission_payments")
+    amount = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0.01)])
+    note = models.CharField(max_length=200, blank=True)
+    recorded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]

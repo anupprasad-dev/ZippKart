@@ -1,4 +1,4 @@
-# Zippkart (Phase 4)
+# Zippkart (Phase 5)
 
 Multi-seller ecommerce: React + Tailwind (frontend), Django REST + PostgreSQL (backend), Cloudinary (images), COD only.
 
@@ -66,8 +66,15 @@ npm run dev                          # http://localhost:5173
 - Coupon code guessing is limited to 30 tries a minute per user.
 - If you already ran Phase 3, copy the new files over and run `python manage.py migrate`.
 
+## Phase 5: seller commission
+- Admin sets a **commission %** per category (Categories page; default 10%). A change applies to new orders only, because the rate is saved on every order item.
+- Commission is charged on the price **after** any coupon discount, and only on **delivered** orders. Cancelled and returned orders carry none.
+- Customers pay sellers cash on delivery, so sellers owe Zippkart the commission. Admin > **Commission** shows sales, commission, paid and due for each seller; admin records each payment received. A payment larger than the amount due is refused. Payments cannot be deleted (a mistake can be fixed in `/django-admin/`).
+- Seller > **Earnings** shows delivered sales, commission, their own earnings and what they still owe. Sellers also see the commission % when adding a product. Customers never see commission.
+- If you already ran Phase 4, copy the new files over and run `python manage.py migrate`. Old orders get commission 0 (they were placed before commission existed).
+
 ## Later phases (not built yet)
-Seller commission, delivery boy panel, seller-made coupons.
+Delivery boy panel, seller-made coupons.
 
 ## Before going live
 Set `DEBUG=False`, a strong `SECRET_KEY`, real `ALLOWED_HOSTS` and `CORS_ORIGINS`, serve Django with gunicorn

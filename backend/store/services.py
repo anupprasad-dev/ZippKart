@@ -2,11 +2,14 @@ from datetime import timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Sum
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
-from .models import Address, CartItem, Coupon, CouponUse, Order, OrderItem, SellerOrder, Variant
+from accounts.models import User
+
+from .models import (Address, CartItem, CommissionPayment, Coupon, CouponUse, Order, OrderItem,
+                     SellerOrder, Variant)
 
 
 CENT = Decimal("0.01")
@@ -51,6 +54,47 @@ def split_discount(discount, amounts):
     return shares
 
 
+def commission_for(rows, part_sum, share):
+    """Zippkart's cut of one seller's part. Each product pays its own category rate, on the price AFTER the coupon."""
+    full = sum(v.price * q * v.product.category.commission_percent / 100 for v, q in rows)
+    return (full * (part_sum - share) / part_sum).quantize(CENT, ROUND_HALF_UP)
+
+
+# A sale counts for commission once it is delivered and stays delivered. Cancelled and returned ones never count.
+EARNED = ("delivered", "return_rejected")
+
+
+def commission_ledger(seller_id=None):
+    """{seller_id: {sales, commission, paid, due}}. A negative due means the seller paid too much and is owed credit."""
+    parts = SellerOrder.objects.filter(status__in=EARNED)
+    payments = CommissionPayment.objects.all()
+    if seller_id is not None:
+        parts, payments = parts.filter(seller_id=seller_id), payments.filter(seller_id=seller_id)
+    zero = Decimal("0")
+    rows = {}
+    for r in parts.order_by().values("seller_id").annotate(sales=Sum("subtotal"), commission=Sum("commission")):
+        rows[r["seller_id"]] = {"sales": r["sales"], "commission": r["commission"], "paid": zero}
+    for r in payments.order_by().values("seller_id").annotate(paid=Sum("amount")):
+        rows.setdefault(r["seller_id"], {"sales": zero, "commission": zero, "paid": zero})["paid"] = r["paid"]
+    for row in rows.values():
+        row["due"] = row["commission"] - row["paid"]
+    return rows
+
+
+def ledger_row(seller_id):
+    zero = Decimal("0")
+    return commission_ledger(seller_id).get(seller_id, {"sales": zero, "commission": zero, "paid": zero, "due": zero})
+
+
+@transaction.atomic
+def record_commission_payment(seller, amount, note, admin):
+    User.objects.select_for_update().get(pk=seller.pk)  # one payment at a time per seller
+    due = ledger_row(seller.pk)["due"]
+    if amount > max(due, Decimal("0")):
+        raise ValidationError({"amount": f"This seller only owes Rs {max(due, Decimal('0'))}."})
+    return CommissionPayment.objects.create(seller=seller, amount=amount, note=note, recorded_by=admin)
+
+
 def release_coupon_if_all_cancelled(order):
     if not order.parts.exclude(status="cancelled").exists():
         CouponUse.objects.filter(order=order).delete()
@@ -71,7 +115,7 @@ def place_cod_order(user, address_id, coupon_code=""):
     variants = {
         v.id: v
         for v in Variant.objects.select_for_update(of=("self",))
-        .select_related("product__seller")
+        .select_related("product__seller", "product__category")
         .filter(id__in=[c.variant_id for c in cart])
         .order_by("id")
     }
@@ -101,10 +145,12 @@ def place_cod_order(user, address_id, coupon_code=""):
     sums = [sum(v.price * q for v, q in rows) for _, rows in sellers]
     shares = split_discount(discount, sums) if discount else [Decimal("0")] * len(sellers)
     for (seller, rows), part_sum, share in zip(sellers, sums, shares):
-        part = SellerOrder.objects.create(order=order, seller=seller, subtotal=part_sum - share, discount=share)
+        part = SellerOrder.objects.create(order=order, seller=seller, subtotal=part_sum - share, discount=share,
+                                           commission=commission_for(rows, part_sum, share))
         for v, q in rows:
             OrderItem.objects.create(seller_order=part, variant=v, product_name=v.product.name,
-                                     variant_name=v.name, price=v.price, quantity=q)
+                                     variant_name=v.name, price=v.price, quantity=q,
+                                     commission_percent=v.product.category.commission_percent)
             Variant.objects.filter(id=v.id).update(stock=F("stock") - q)
 
     CartItem.objects.filter(id__in=[c.id for c in cart]).delete()

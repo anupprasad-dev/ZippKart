@@ -6,7 +6,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import Category, Coupon, CouponUse, Order, OrderItem, Product, Review, SellerOrder, Variant
+from .models import Category, CommissionPayment, Coupon, CouponUse, Order, OrderItem, Product, Review, SellerOrder, Variant
 
 
 class FlowTests(APITestCase):
@@ -283,3 +283,79 @@ class FlowTests(APITestCase):
         self.assertEqual(self.client.post("/api/admin/coupons/", {**body, "code": "A B"}).status_code, 400)
         self.assertEqual(self.client.patch(f"/api/admin/coupons/{res.data['id']}/", {"is_active": False}).status_code, 200)
         self.assertEqual(self.client.delete(f"/api/admin/coupons/{res.data['id']}/").status_code, 405)
+
+
+    # ---------- commission ----------
+    def set_status(self, part_id, status):
+        SellerOrder.objects.filter(id=part_id).update(status=status, delivered_at=timezone.now())
+
+    def test_commission_on_price_after_coupon_and_snapshot(self):
+        self.coupon()  # 10% off, max 25 -> parts share 25 as 8.33 / 16.67
+        res = self.place(self.customer, "SAVE10")
+        parts = {p.subtotal: p for p in SellerOrder.objects.all()}
+        # category rate is 10%: 10% of 200 less the discount share (191.67/200), and of 400 (383.33/400)
+        self.assertEqual(sorted(p.commission for p in parts.values()), [Decimal("19.17"), Decimal("38.33")])
+        self.assertEqual(OrderItem.objects.first().commission_percent, Decimal("10.00"))
+        Category.objects.update(commission_percent=50)  # later change must not touch old orders
+        self.assertEqual(sorted(p.commission for p in SellerOrder.objects.all()), [Decimal("19.17"), Decimal("38.33")])
+
+    def test_each_category_uses_its_own_rate(self):
+        phones = Category.objects.create(name="Mobiles", commission_percent=5)
+        seller = self.sellers[0]
+        phone = Variant.objects.create(product=Product.objects.create(seller=seller, category=phones, name="Phone"),
+                                       name="64GB", price=100, stock=5)
+        self.login(self.customer)
+        self.client.post("/api/cart/", {"variant": self.variants[0].id, "quantity": 2})  # 200 at 10% = 20
+        self.client.post("/api/cart/", {"variant": phone.id, "quantity": 1})              # 100 at 5% = 5
+        address = self.customer.addresses.create(full_name="C", phone="9876543210", line="a", city="b", state="c", pincode="751001")
+        self.assertEqual(self.client.post("/api/orders/", {"address": address.id}).status_code, 201)
+        self.assertEqual(SellerOrder.objects.get().commission, Decimal("25.00"))
+
+    def test_only_delivered_sales_earn_commission_and_payments_are_limited(self):
+        part = self.place(self.customer).data["parts"][0]
+        sale = Decimal(part["subtotal"])
+        owed = sale / 10  # category rate is 10%
+        seller = SellerOrder.objects.get(id=part["id"]).seller
+        self.login(seller)
+        self.assertEqual(self.client.get("/api/seller/earnings/").data["commission"], 0)  # nothing delivered yet
+        self.set_status(part["id"], "delivered")
+        mine = self.client.get("/api/seller/earnings/").data
+        self.assertEqual((mine["sales"], mine["commission"], mine["due"]), (sale, owed, owed))
+        self.set_status(part["id"], "returned")  # a returned sale earns nothing
+        self.assertEqual(self.client.get("/api/seller/earnings/").data["commission"], 0)
+        self.set_status(part["id"], "delivered")
+
+        admin = User.objects.create_user("a@x.com", "pass-Word-123", name="A", role="admin")
+        self.login(admin)
+        pay = {"seller": seller.id, "amount": str(owed + 10)}
+        self.assertEqual(self.client.post("/api/admin/commission/payments/", pay).status_code, 400)  # more than owed
+        self.assertEqual(self.client.post("/api/admin/commission/payments/", {**pay, "amount": "0"}).status_code, 400)
+        self.assertEqual(self.client.post("/api/admin/commission/payments/", {**pay, "amount": "15", "note": "UPI"}).status_code, 201)
+        row = next(r for r in self.client.get("/api/admin/commission/").data if r["seller"] == seller.id)
+        self.assertEqual((row["paid"], row["due"]), (Decimal("15.00"), owed - 15))
+        self.assertEqual(self.client.get("/api/admin/stats/").data["commission_due"], owed - 15)
+        self.assertEqual(self.client.get("/api/admin/commission/payments/").data["count"], 1)
+
+    def test_commission_permissions_and_visibility(self):
+        self.login(self.customer)
+        for url in ["/api/seller/earnings/", "/api/seller/categories/", "/api/admin/commission/"]:
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        self.assertEqual(self.client.post("/api/admin/commission/payments/", {"seller": self.sellers[0].id, "amount": "1"}).status_code, 403)
+        self.login(self.sellers[0])
+        self.assertEqual(self.client.post("/api/admin/commission/payments/", {"seller": self.sellers[0].id, "amount": "1"}).status_code, 403)
+        self.assertIn("commission_percent", self.client.get("/api/seller/categories/").data[0])
+        self.client.force_authenticate(None)
+        self.assertNotIn("commission_percent", self.client.get("/api/categories/").data[0])  # public list hides it
+        self.login(self.customer)
+        self.place(self.customer)
+        order = self.client.get("/api/orders/").data["results"][0]
+        self.assertNotIn("commission", order["parts"][0])  # customers never see commission
+
+    def test_admin_can_change_category_rate(self):
+        admin = User.objects.create_user("a@x.com", "pass-Word-123", name="A", role="admin")
+        self.login(admin)
+        cat = Category.objects.get()
+        self.assertEqual(self.client.patch(f"/api/admin/categories/{cat.id}/", {"commission_percent": "12.5"}).status_code, 200)
+        self.assertEqual(self.client.patch(f"/api/admin/categories/{cat.id}/", {"commission_percent": "101"}).status_code, 400)
+        cat.refresh_from_db()
+        self.assertEqual(cat.commission_percent, Decimal("12.50"))

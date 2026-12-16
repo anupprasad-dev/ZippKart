@@ -5,7 +5,7 @@ import { AddressText, date, DiscountLine, Empty, ErrorText, Image, Items, money,
 const blank = { name: "", price: "", stock: "" };
 
 function ProductForm({ product, onDone, onCancel }) {
-  const categories = useLoad("/categories/").data || [];
+  const categories = useLoad("/seller/categories/").data || [];
   const [form, setForm] = useState(
     product || { name: "", description: "", category: "", image_url: "", is_active: true, variants: [{ ...blank, name: "Default" }] }
   );
@@ -55,6 +55,11 @@ function ProductForm({ product, onDone, onCancel }) {
         <option value="">Choose category</option>
         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
+      {form.category && (
+        <p className="text-sm text-slate-600">
+          Zippkart commission for this category: <b>{Number(categories.find((c) => String(c.id) === String(form.category))?.commission_percent ?? 0)}%</b> of the selling price, charged only on delivered orders.
+        </p>
+      )}
       <textarea className="input" rows="3" placeholder="Description" value={form.description} onChange={(e) => set("description", e.target.value)} />
       <div className="flex items-center gap-3">
         <Image src={form.image_url} alt="Preview" className="size-20 rounded-lg" />
@@ -144,6 +149,7 @@ export function SellerOrders() {
           <DiscountLine value={part.discount} label="Coupon discount (customer pays less)" />
           {part.return_reason && <p className="rounded-lg bg-orange-50 p-2 text-sm">Customer return reason: {part.return_reason}</p>}
           <p className="text-right font-bold">Collect (COD): {money(part.subtotal)}</p>
+          <p className="text-right text-xs text-slate-500">Zippkart commission on this order: {money(part.commission)}</p>
           <AddressText a={part.shipping_address} />
           <div className="flex gap-2">
             {part.next_statuses.map((s) => (
@@ -153,6 +159,37 @@ export function SellerOrders() {
         </article>
       ))}
       <Pager data={state.data} page={page} setPage={setPage} />
+    </Page>
+  );
+}
+
+export function SellerEarnings() {
+  const state = useLoad("/seller/earnings/");
+  const d = state.data;
+  const due = d ? Number(d.due) : 0;
+  const tiles = d && [
+    ["Delivered sales", money(d.sales), "Orders delivered to customers"],
+    ["Commission", money(d.commission), "Zippkart's share of those sales"],
+    ["Your earnings", money(d.sales - d.commission), "Sales minus commission"],
+    ["Already paid to Zippkart", money(d.paid), "Recorded by admin"],
+    [due < 0 ? "Zippkart owes you" : "You owe Zippkart", money(Math.abs(due)), due < 0 ? "You paid more than needed" : "Commission still to be paid"],
+    ["Orders in progress", money(d.pending_sales), "Not delivered yet, no commission yet"],
+  ];
+  return (
+    <Page title="Earnings" state={state}>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        {tiles?.map(([label, value, hint]) => (
+          <div key={label} className={`card ${label === "You owe Zippkart" ? "border-amber-300 bg-amber-50" : ""}`}>
+            <p className="text-sm text-slate-500">{label}</p>
+            <p className="text-2xl font-extrabold">{value}</p>
+            <p className="text-xs text-slate-500">{hint}</p>
+          </div>
+        ))}
+      </div>
+      <p className="card text-sm text-slate-600">
+        Customers pay you directly (Cash on Delivery). Zippkart's commission is charged only on delivered orders, after any coupon discount.
+        Cancelled and returned orders carry no commission. Pay the amount you owe to Zippkart and the admin will record it here.
+      </p>
     </Page>
   );
 }

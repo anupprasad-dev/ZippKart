@@ -25,9 +25,10 @@ export function AdminDashboard() {
   return (
     <Page title="Admin Dashboard" state={state}>
       {d && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {[["Customers", d.customers], ["Sellers", d.sellers], ["Products", d.products], ["Orders", d.orders],
-            ["Delivered sales", money(d.delivered_sales)]].map(([label, value]) => (
+            ["Delivered sales", money(d.delivered_sales)], ["Commission earned", money(d.commission_earned)],
+            ["Commission due", money(d.commission_due)]].map(([label, value]) => (
             <div key={label} className="card">
               <p className="text-sm text-slate-500">{label}</p>
               <p className="text-2xl font-extrabold">{value}</p>
@@ -76,21 +77,18 @@ export function AdminCategories() {
   const add = async (e) => {
     e.preventDefault();
     const form = e.target;
-    if (await run("/admin/categories/", "POST", { name: form.name_.value })) form.reset();
+    if (await run("/admin/categories/", "POST", { name: form.name_.value, commission_percent: form.rate.value || 10 })) form.reset();
   };
   return (
     <Page title="Categories" state={state}>
       <form onSubmit={add} className="flex gap-2">
         <input className="input" name="name_" placeholder="New category" required />
+        <input className="input w-40" name="rate" type="number" min="0" max="100" step="0.01" placeholder="Commission % (10)" aria-label="Commission percent" />
         <button className="btn">Add</button>
       </form>
       <ErrorText>{error}</ErrorText>
-      {state.data?.map((c) => (
-        <div key={c.id} className="card flex justify-between py-3">
-          <span>{c.name}</span>
-          <button className="text-sm text-red-600" onClick={() => run(`/admin/categories/${c.id}/`, "DELETE")}>Delete</button>
-        </div>
-      ))}
+      <p className="text-sm text-slate-600">Commission is Zippkart's share of each sale in a category. A change applies to new orders only.</p>
+      {state.data?.map((c) => <CategoryRow key={c.id} c={c} run={run} />)}
     </Page>
   );
 }
@@ -209,6 +207,81 @@ export function AdminCoupons() {
         </div>
       ))}
       <Pager data={state.data} page={page} setPage={setPage} />
+    </Page>
+  );
+}
+
+function CategoryRow({ c, run }) {
+  const [rate, setRate] = useState(String(Number(c.commission_percent)));
+  const changed = Number(rate) !== Number(c.commission_percent);
+  return (
+    <div className="card flex flex-wrap items-center justify-between gap-2 py-3">
+      <span className="font-medium">{c.name}</span>
+      <div className="flex items-center gap-2">
+        <input className="input w-24" type="number" min="0" max="100" step="0.01" value={rate} aria-label={`Commission for ${c.name}`}
+          onChange={(e) => setRate(e.target.value)} />
+        <span className="text-sm">%</span>
+        <button className="btn-light" disabled={!changed || rate === ""} onClick={() => run(`/admin/categories/${c.id}/`, "PATCH", { commission_percent: rate })}>Save</button>
+        <button className="text-sm text-red-600" onClick={() => run(`/admin/categories/${c.id}/`, "DELETE")}>Delete</button>
+      </div>
+    </div>
+  );
+}
+
+export function AdminCommission() {
+  const sellers = useLoad("/admin/commission/");
+  const [page, setPage] = useState(1);
+  const history = useLoad(`/admin/commission/payments/?page=${page}`);
+  const [error, setError] = useState("");
+
+  const record = async (e, seller) => {
+    e.preventDefault();
+    const form = e.target;
+    setError("");
+    try {
+      await api("/admin/commission/payments/", { method: "POST", body: { seller, amount: form.amount.value, note: form.note.value } });
+      form.reset();
+      await Promise.all([sellers.reload(), history.reload()]);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <Page title="Seller commission" state={sellers}>
+      <p className="text-sm text-slate-600">Sellers collect cash from customers, so they owe Zippkart the commission on delivered orders. Record each payment you receive.</p>
+      <ErrorText>{error}</ErrorText>
+      {sellers.data?.length === 0 && <Empty>No approved sellers yet.</Empty>}
+      {sellers.data?.map((r) => (
+        <div key={r.seller} className="card space-y-3">
+          <div>
+            <p className="font-bold">{r.shop_name}</p>
+            <p className="text-sm text-slate-500">{r.email}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <p>Sales<br /><b>{money(r.sales)}</b></p>
+            <p>Commission<br /><b>{money(r.commission)}</b></p>
+            <p>Paid<br /><b>{money(r.paid)}</b></p>
+            <p>{Number(r.due) < 0 ? "Credit" : "Due"}<br /><b className={Number(r.due) > 0 ? "text-amber-700" : ""}>{money(Math.abs(Number(r.due)))}</b></p>
+          </div>
+          {Number(r.due) > 0 && (
+            <form onSubmit={(e) => record(e, r.seller)} className="flex flex-col gap-2 sm:flex-row">
+              <input className="input sm:w-40" name="amount" type="number" min="0.01" max={r.due} step="0.01" placeholder="Amount received ₹" required />
+              <input className="input" name="note" maxLength={200} placeholder="Note (e.g. UPI ref)" />
+              <button className="btn">Record payment</button>
+            </form>
+          )}
+        </div>
+      ))}
+      <h2 className="pt-2 text-lg font-bold">Payment history</h2>
+      {history.data?.results.length === 0 && <Empty>No payments recorded yet.</Empty>}
+      {history.data?.results.map((p) => (
+        <div key={p.id} className="card flex flex-wrap justify-between gap-2 py-3 text-sm">
+          <span><b>{p.shop_name}</b> paid {money(p.amount)}{p.note && ` · ${p.note}`}</span>
+          <span className="text-slate-500">{date(p.created_at)}</span>
+        </div>
+      ))}
+      <Pager data={history.data} page={page} setPage={setPage} />
     </Page>
   );
 }

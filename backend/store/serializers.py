@@ -1,9 +1,13 @@
+from decimal import Decimal
+
 from django.db import transaction
 from django.db.models import Avg
 from rest_framework import serializers
 
 from .services import return_window_open
-from .models import Address, CartItem, Category, Coupon, Order, OrderItem, Product, Review, SellerOrder, Variant
+from accounts.models import User
+
+from .models import Address, CartItem, Category, CommissionPayment, Coupon, Order, OrderItem, Product, Review, SellerOrder, Variant
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -151,7 +155,7 @@ class SellerOrderSerializer(PartSerializer):
     next_statuses = serializers.SerializerMethodField()
 
     class Meta(PartSerializer.Meta):
-        fields = PartSerializer.Meta.fields + ["order_id", "created_at", "shipping_address", "next_statuses"]
+        fields = PartSerializer.Meta.fields + ["order_id", "created_at", "shipping_address", "next_statuses", "commission"]
 
     def get_next_statuses(self, part):
         return SellerOrder.NEXT[part.status]
@@ -204,3 +208,23 @@ class CouponSerializer(serializers.ModelSerializer):
         if kind == "flat":
             data["max_discount"] = None
         return data
+
+
+class AdminCategorySerializer(CategorySerializer):
+    class Meta(CategorySerializer.Meta):
+        fields = CategorySerializer.Meta.fields + ["commission_percent"]
+
+
+class SellerCategorySerializer(AdminCategorySerializer):
+    class Meta(AdminCategorySerializer.Meta):
+        read_only_fields = ["name", "commission_percent"]
+
+
+class CommissionPaymentSerializer(serializers.ModelSerializer):
+    seller = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(role="seller"))
+    shop_name = serializers.CharField(source="seller.shop_name", read_only=True)
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+
+    class Meta:
+        model = CommissionPayment
+        fields = ["id", "seller", "shop_name", "amount", "note", "created_at"]

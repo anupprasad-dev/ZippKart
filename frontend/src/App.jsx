@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth.jsx";
 import Navbar from "./components/Navbar.jsx";
-import { AdminCategories, AdminCoupons, AdminDashboard, AdminOrders, AdminProducts, AdminReviews, AdminUsers } from "./pages/Admin.jsx";
+import { AdminCategories, AdminCommission, AdminCoupons, AdminDashboard, AdminOrders, AdminProducts, AdminReviews, AdminUsers } from "./pages/Admin.jsx";
 import { Login, Register } from "./pages/AuthPages.jsx";
 import Cart from "./pages/Cart.jsx";
 import Checkout from "./pages/Checkout.jsx";
@@ -9,7 +9,7 @@ import Home from "./pages/Home.jsx";
 import Orders from "./pages/Orders.jsx";
 import ProductPage from "./pages/ProductPage.jsx";
 import Wishlist from "./pages/Wishlist.jsx";
-import { SellerOrders, SellerProducts } from "./pages/Seller.jsx";
+import { SellerEarnings, SellerOrders, SellerProducts } from "./pages/Seller.jsx";
 
 // This only controls what is shown. The real permission check is in the Django API.
 function Only({ role, children }) {
@@ -26,9 +26,9 @@ export default function App() {
   const { search } = useLocation();
   const routes = [
     ["/cart", "customer", <Cart />], ["/wishlist", "customer", <Wishlist />], ["/checkout", "customer", <Checkout />], ["/orders", "customer", <Orders />],
-    ["/seller/products", "seller", <SellerProducts />], ["/seller/orders", "seller", <SellerOrders />],
+    ["/seller/products", "seller", <SellerProducts />], ["/seller/orders", "seller", <SellerOrders />], ["/seller/earnings", "seller", <SellerEarnings />],
     ["/admin", "admin", <AdminDashboard />], ["/admin/users", "admin", <AdminUsers />],
-    ["/admin/categories", "admin", <AdminCategories />], ["/admin/products", "admin", <AdminProducts />], ["/admin/coupons", "admin", <AdminCoupons />], ["/admin/reviews", "admin", <AdminReviews />],
+    ["/admin/categories", "admin", <AdminCategories />], ["/admin/products", "admin", <AdminProducts />], ["/admin/commission", "admin", <AdminCommission />], ["/admin/coupons", "admin", <AdminCoupons />], ["/admin/reviews", "admin", <AdminReviews />],
     ["/admin/orders", "admin", <AdminOrders />],
   ];
   return (
