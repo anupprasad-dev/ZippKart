@@ -8,7 +8,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from accounts.models import User
 
-from .models import (Address, CartItem, CashDeposit, CommissionPayment, Coupon, CouponUse, Order, OrderItem,
+from .models import (Address, CartItem, CashDeposit, Refund, CommissionPayment, Coupon, CouponUse, Order, OrderItem,
                      SellerOrder, Variant)
 
 
@@ -285,6 +285,18 @@ def seller_blocker(part, new_status):
 
 
 @transaction.atomic
+def record_refund(refund_id, note, admin):
+    refund = Refund.objects.select_for_update().filter(id=refund_id).first()
+    if not refund:
+        raise NotFound("Refund not found.")
+    if refund.status == Refund.PAID:
+        raise ValidationError({"detail": "This refund is already recorded as paid."})
+    refund.status, refund.note, refund.recorded_by, refund.paid_at = Refund.PAID, note, admin, timezone.now()
+    refund.save()
+    return refund
+
+
+@transaction.atomic
 def change_status(part_id, new_status):
     """Used by sellers. Moves a seller's part of an order to its next allowed status."""
     part = SellerOrder.objects.select_for_update(of=("self",)).select_related("delivery_partner").get(id=part_id)
@@ -294,6 +306,8 @@ def change_status(part_id, new_status):
         raise ValidationError({"detail": blocker})
     if new_status in ("cancelled", "returned"):
         _restock(part)
+    if new_status == "returned":
+        Refund.objects.get_or_create(part=part, defaults={"amount": part.subtotal})
     if new_status == "delivered":
         part.delivered_at = part.cash_collected_at or timezone.now()  # the 7 day return window starts when the customer got it
     part.status = new_status

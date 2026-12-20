@@ -11,7 +11,7 @@ from rest_framework import serializers
 from .services import return_window_open, seller_blocker
 from accounts.models import User
 
-from .models import Address, CartItem, CashDeposit, Category, CommissionPayment, Coupon, Order, OrderItem, Product, ProductImage, Review, SellerOrder, Variant
+from .models import Address, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, OrderItem, Product, ProductImage, Review, SellerOrder, Variant
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -197,11 +197,16 @@ class PartSerializer(serializers.ModelSerializer):
     delivery_partner = serializers.IntegerField(source="delivery_partner_id", read_only=True)
     delivery_partner_name = serializers.CharField(source="delivery_partner.name", read_only=True, default="")
     partner_delivered_at = serializers.DateTimeField(source="cash_collected_at", read_only=True)
+    refund = serializers.SerializerMethodField()
 
     class Meta:
         model = SellerOrder
         fields = ["id", "shop_name", "status", "subtotal", "discount", "items", "return_reason", "can_cancel", "can_return",
-                  "delivery_partner", "delivery_partner_name", "picked_up_at", "partner_delivered_at"]
+                  "delivery_partner", "delivery_partner_name", "picked_up_at", "partner_delivered_at", "refund"]
+
+    def get_refund(self, part):
+        refund = getattr(part, "refund", None)  # one-to-one: missing means no refund is due
+        return refund and {"amount": refund.amount, "status": refund.status, "paid_at": refund.paid_at}
 
     def get_can_cancel(self, part):
         return part.status in ("placed", "confirmed") and not part.picked_up_at
@@ -365,6 +370,20 @@ class DeliveryPartnerSerializer(serializers.ModelSerializer):
     def update(self, partner, data):
         data.pop("password", None)  # passwords are not changed from here
         return super().update(partner, data)
+
+
+class RefundSerializer(serializers.ModelSerializer):
+    order_id = serializers.IntegerField(source="part.order_id", read_only=True)
+    customer = serializers.CharField(source="part.order.customer.name", read_only=True)
+    customer_email = serializers.CharField(source="part.order.customer.email", read_only=True)
+    shop_name = serializers.CharField(source="part.seller.shop_name", read_only=True)
+    reason = serializers.CharField(source="part.return_reason", read_only=True)
+    items = OrderItemSerializer(source="part.items", many=True, read_only=True)
+
+    class Meta:
+        model = Refund
+        fields = ["id", "order_id", "customer", "customer_email", "shop_name", "reason", "items", "amount",
+                  "status", "note", "created_at", "paid_at"]
 
 
 class CashDepositSerializer(serializers.ModelSerializer):

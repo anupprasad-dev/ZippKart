@@ -17,6 +17,7 @@ router.register("admin/coupons", views.AdminCouponViewSet, basename="admin-coupo
 router.register("admin/commission/payments", views.AdminCommissionPaymentViewSet, basename="admin-commission-payment")
 router.register("admin/delivery-partners", views.AdminDeliveryPartnerViewSet, basename="admin-delivery-partner")
 router.register("admin/delivery/deposits", views.AdminCashDepositViewSet, basename="admin-cash-deposit")
+router.register("admin/refunds", views.AdminRefundViewSet, basename="admin-refund")
 router.register("delivery/parts", views.DeliveryPartViewSet, basename="delivery-part")
 router.register("admin/reviews", views.AdminReviewViewSet, basename="admin-review")
 router.register("admin/orders", views.AdminOrderViewSet, basename="admin-order")

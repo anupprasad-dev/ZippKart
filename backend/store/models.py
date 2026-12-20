@@ -231,6 +231,22 @@ class CommissionPayment(models.Model):
         ordering = ["-id"]
 
 
+class Refund(models.Model):
+    """Money to give back to the customer for a returned COD order. The customer paid cash at the door, so
+    Zippkart pays the refund back (cash or UPI) and the admin records here that it was done."""
+    PENDING, PAID = "pending", "paid"
+    part = models.OneToOneField(SellerOrder, on_delete=models.CASCADE, related_name="refund")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)  # what the customer paid for this part
+    status = models.CharField(max_length=10, choices=[(PENDING, "Pending"), (PAID, "Paid")], default=PENDING)
+    note = models.CharField(max_length=200, blank=True)  # e.g. UPI reference
+    recorded_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+
 class CashDeposit(models.Model):
     """COD cash a delivery partner handed over to Zippkart. Recorded by admin, never edited."""
     partner = models.ForeignKey(User, on_delete=models.PROTECT, related_name="cash_deposits")

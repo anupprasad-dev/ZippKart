@@ -1,12 +1,13 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import (Category, CommissionPayment, Coupon, CouponUse, Order, OrderItem, Product, ProductImage,
+from .models import (Refund, Category, CommissionPayment, Coupon, CouponUse, Order, OrderItem, Product, ProductImage,
                      Review, SellerOrder, Variant)
 
 
@@ -17,6 +18,7 @@ def photos(n):
 
 class FlowTests(APITestCase):
     def setUp(self):
+        cache.clear()  # the login throttle (20/min) must not leak between tests
         cat = Category.objects.create(name="Fashion")
         self.customer = User.objects.create_user("c@x.com", "pass-Word-123", name="C")
         self.variants, self.sellers = [], []
@@ -625,3 +627,50 @@ class FlowTests(APITestCase):
         self.assertEqual(self.client.get("/api/cart/").data[0]["image_url"], photos(3)[2])
         self.client.put(f"/api/wishlist/{product.id}/")
         self.assertEqual(self.client.get("/api/wishlist/").data[0]["image_url"], photos(3)[2])
+
+
+    # ---- refunds: the customer paid cash, so Zippkart owes the money back until admin records it
+    def returned_part(self):
+        part = self.place(self.customer).data["parts"][0]
+        SellerOrder.objects.filter(id=part["id"]).update(status="delivered", delivered_at=timezone.now())
+        self.login(self.customer)
+        self.client.post(f"/api/orders/parts/{part['id']}/return/", {"reason": "Wrong size"})
+        return part, SellerOrder.objects.get(id=part["id"]).seller
+
+    def test_refund_created_only_when_return_is_accepted(self):
+        part, seller = self.returned_part()
+        self.assertFalse(Refund.objects.exists())  # only requested so far
+        self.login(seller)
+        self.client.post(f"/api/seller/orders/{part['id']}/status/", {"status": "return_rejected"})
+        self.assertFalse(Refund.objects.exists())
+
+    def test_cancelled_order_has_no_refund(self):
+        part = self.place(self.customer).data["parts"][0]
+        self.client.post(f"/api/orders/parts/{part['id']}/cancel/")
+        self.assertFalse(Refund.objects.exists())  # no cash was taken
+
+    def test_refund_flow(self):
+        part, seller = self.returned_part()
+        self.login(seller)
+        self.assertEqual(self.client.post(f"/api/seller/orders/{part['id']}/status/", {"status": "returned"}).status_code, 200)
+        refund = Refund.objects.get()
+        self.assertEqual((refund.amount, refund.status), (Decimal(part["subtotal"]), "pending"))
+        self.assertEqual(self.client.post(f"/api/admin/refunds/{refund.id}/pay/").status_code, 403)  # seller cannot
+        self.login(self.customer)
+        self.assertEqual(self.client.get("/api/admin/refunds/").status_code, 403)
+        shown = [p for p in self.client.get("/api/orders/").data["results"][0]["parts"] if p["id"] == part["id"]][0]
+        self.assertEqual(shown["refund"]["status"], "pending")
+        admin = self.admin_user()
+        self.login(admin)
+        self.assertEqual(self.client.get("/api/admin/stats/").data["refunds_pending"]["n"], 1)
+        row = self.client.get("/api/admin/refunds/?status=pending").data["results"][0]
+        self.assertEqual((row["customer_email"], row["reason"], row["amount"]), ("c@x.com", "Wrong size", part["subtotal"]))
+        self.assertEqual(self.client.get("/api/admin/refunds/?status=paid").data["count"], 0)
+        res = self.client.post(f"/api/admin/refunds/{refund.id}/pay/", {"note": "UPI 123"})
+        self.assertEqual((res.status_code, res.data["status"], res.data["note"]), (200, "paid", "UPI 123"))
+        self.assertEqual(self.client.post(f"/api/admin/refunds/{refund.id}/pay/").status_code, 400)  # not twice
+        self.assertEqual(self.client.get("/api/admin/stats/").data["refunds_pending"]["n"], 0)
+        self.login(self.customer)
+        shown = [p for p in self.client.get("/api/orders/").data["results"][0]["parts"] if p["id"] == part["id"]][0]
+        self.assertEqual(shown["refund"]["status"], "paid")
+        self.assertNotIn("note", shown["refund"])

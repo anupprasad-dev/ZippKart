@@ -1,4 +1,4 @@
-# Zippkart (Phase 6 + photos/stock + delivery hand-over)
+# Zippkart (Phase 6 + photos/stock + delivery hand-over + COD refunds)
 
 Multi-seller ecommerce: React + Tailwind (frontend), Django REST + PostgreSQL (backend), Cloudinary (images), COD only.
 
@@ -99,5 +99,12 @@ npm run dev                          # http://localhost:5173
 - **Low stock:** customers see **"Only N left"** only when the stock is **below 5** (1 to 4). At 5 or more nothing is shown. At 0 it says "Out of stock". This appears on product cards, the product page, the cart and the wishlist. To change the limit, edit `LOW_STOCK` in `frontend/src/components/ui.jsx`. Sellers always see the exact stock in their own product list.
 - **Upgrading from Phase 6:** copy the new files over and run `python manage.py migrate`. The one photo each old product already had becomes its cover automatically. Old products stay visible, but the seller must add photos up to 6 the next time they save them.
 
+## COD refunds
+- The customer pays cash at the door, so when a seller **accepts a return**, a refund record is created automatically for what the customer paid (after coupon share). Cancelled orders need no refund, because cancelling is allowed only before any cash is taken.
+- Admin > **Refunds**: the **To pay** tab lists every refund with the customer, items and return reason. Give the money back (cash or UPI), then press **Mark refund paid** (add a note such as the UPI reference). A refund can be marked paid only once. The **Paid** tab keeps the history. The admin dashboard shows **Refunds to pay**.
+- Customers see on **My Orders** whether the refund is on its way or paid (with the date).
+- Returned orders are never part of the seller's sales or commission, so sellers are not paid for them. Cash a partner already collected stays in the partner cash record.
+- **Upgrading:** copy the files over and run `python manage.py migrate`. Returns accepted earlier get a pending refund automatically.
+
 ## Later phases (not built yet)
-Seller-made coupons, refunds for returned COD orders.
+Seller-made coupons.

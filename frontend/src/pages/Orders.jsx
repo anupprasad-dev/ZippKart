@@ -65,6 +65,13 @@ export function OrderCard({ order, showCustomer, onChanged, partExtra }) {
             <p className="text-sm text-slate-600">Delivery by <b>{part.delivery_partner_name}</b>
               {part.partner_delivered_at ? " (handed to you)" : part.picked_up_at ? " (picked up from the seller)" : ""}</p>
           )}
+          {part.refund && (
+            <p className={`mt-1 rounded-lg p-2 text-sm ${part.refund.status === "paid" ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-800"}`}>
+              {part.refund.status === "paid"
+                ? `Refund of ${money(part.refund.amount)} paid on ${date(part.refund.paid_at)}.`
+                : `Your refund of ${money(part.refund.amount)} is on its way. Zippkart will pay it back to you.`}
+            </p>
+          )}
           {partExtra?.(part)}
           {onChanged && <PartActions part={part} onChanged={onChanged} />}
         </div>

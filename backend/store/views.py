@@ -16,16 +16,16 @@ from accounts.models import User
 from accounts.serializers import UserSerializer
 
 from . import serializers as s
-from .models import Address, CartItem, CashDeposit, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
+from .models import Address, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer, IsDeliveryPartner
 from .services import (EARNED, assign_partner, commission_ledger, ledger_row, partner_cash, partner_deliver, partner_row,
-                       partner_pickup, record_cash_deposit, record_commission_payment, change_status, customer_cancel, customer_return, evaluate_coupon, find_coupon,
+                       partner_pickup, record_cash_deposit, record_refund, record_commission_payment, change_status, customer_cancel, customer_return, evaluate_coupon, find_coupon,
                        has_bought, place_cod_order)
 
 PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_related("variants", "images")
             .annotate(avg_rating=Avg("reviews__rating"), review_count=Count("reviews", distinct=True))
             .order_by("-created_at", "-id"))  # annotate() drops Meta.ordering, so set it again for stable pages
-ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller", "parts__delivery_partner")
+ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller", "parts__delivery_partner", "parts__refund")
 
 
 # ---------- public ----------
@@ -253,7 +253,7 @@ class SellerOrderViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return (SellerOrder.objects.filter(seller=self.request.user)
-                .select_related("order", "seller", "delivery_partner").prefetch_related("items"))
+                .select_related("order", "seller", "delivery_partner", "refund").prefetch_related("items"))
 
     @action(detail=True, methods=["post"])
     def status(self, request, pk=None):
@@ -315,6 +315,7 @@ class AdminStats(APIView):
             "products": Product.objects.filter(is_active=True).count(),
             "orders": Order.objects.count(),
             "delivered_sales": sales,
+            "refunds_pending": Refund.objects.filter(status="pending").aggregate(n=Count("id"), total=Sum("amount")),
             "waiting_for_partner": SellerOrder.objects.filter(status="confirmed", delivery_partner__isnull=True).count(),
             "commission_earned": sum(r["commission"] for r in ledger.values()),
             "commission_due": sum(max(r["due"], 0) for r in ledger.values()),          # sellers owe Zippkart
@@ -434,6 +435,21 @@ class AdminCashDepositViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         v = data.validated_data
         deposit = record_cash_deposit(v["partner"], v["amount"], v.get("note", ""), request.user)
         return Response(self.get_serializer(deposit).data, status=201)
+
+
+class AdminRefundViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    serializer_class = s.RefundSerializer
+    permission_classes = [IsAdminRole]
+
+    def get_queryset(self):
+        qs = Refund.objects.select_related("part__order__customer", "part__seller").prefetch_related("part__items")
+        status = self.request.query_params.get("status")
+        return qs.filter(status=status) if status in ("pending", "paid") else qs
+
+    @action(detail=True, methods=["post"])
+    def pay(self, request, pk=None):
+        note = str(request.data.get("note", ""))[:200].strip()
+        return Response(self.get_serializer(record_refund(int(pk), note, request.user)).data)
 
 
 # ---------- delivery partner ----------

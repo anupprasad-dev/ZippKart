@@ -29,7 +29,8 @@ export function AdminDashboard() {
           {[["Customers", d.customers], ["Sellers", d.sellers], ["Products", d.products], ["Orders", d.orders],
             ["Delivered sales", money(d.delivered_sales)], ["Commission earned", money(d.commission_earned)],
             ["Sellers owe Zippkart", money(d.commission_due)], ["Zippkart owes sellers", money(d.payable_to_sellers)],
-            ["Cash with delivery partners", money(d.cash_with_partners)], ["Need a delivery partner", d.waiting_for_partner]].map(([label, value]) => (
+            ["Cash with delivery partners", money(d.cash_with_partners)], ["Need a delivery partner", d.waiting_for_partner],
+            ["Refunds to pay", `${d.refunds_pending.n} (${money(d.refunds_pending.total || 0)})`]].map(([label, value]) => (
             <div key={label} className="card">
               <p className="text-sm text-slate-500">{label}</p>
               <p className="text-2xl font-extrabold">{value}</p>
@@ -167,6 +168,55 @@ export function AdminReviews() {
           </div>
           <button className="btn-light text-red-600" onClick={() => window.confirm("Delete this review?") && run(`/admin/reviews/${r.id}/`, "DELETE")}>Delete</button>
         </div>
+      ))}
+      <Pager data={state.data} page={page} setPage={setPage} />
+    </Page>
+  );
+}
+
+export function AdminRefunds() {
+  const [tab, setTab] = useState("pending");
+  const [page, setPage] = useState(1);
+  const state = useLoad(`/admin/refunds/?status=${tab}&page=${page}`);
+  const { error, run } = useAction(state.reload);
+
+  const pay = async (e, r) => {
+    e.preventDefault();
+    if (!window.confirm(`Confirm you gave ${money(r.amount)} back to ${r.customer}?`)) return;
+    await run(`/admin/refunds/${r.id}/pay/`, "POST", { note: e.target.note.value });
+  };
+
+  return (
+    <Page title="COD refunds" state={state}>
+      <p className="text-sm text-slate-600">
+        When a seller accepts a return, the customer gets back what they paid in cash. Give the money to the customer (cash or UPI),
+        then record it here. Returned orders are never counted in the seller's sales or commission.
+      </p>
+      <div className="flex gap-2">
+        {[["pending", "To pay"], ["paid", "Paid"]].map(([t, label]) => (
+          <button key={t} onClick={() => { setTab(t); setPage(1); }} className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t ? "bg-brand text-white" : "bg-white"}`}>{label}</button>
+        ))}
+      </div>
+      <ErrorText>{error}</ErrorText>
+      {state.data?.results.length === 0 && <Empty>{tab === "pending" ? "No refunds to pay." : "No refunds paid yet."}</Empty>}
+      {state.data?.results.map((r) => (
+        <article key={r.id} className="card space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-bold">Order #{r.order_id} <span className="text-sm font-normal text-slate-500">{date(r.created_at)}</span></p>
+            <p className="text-lg font-extrabold">{money(r.amount)}</p>
+          </div>
+          <p className="text-sm">Give back to <b>{r.customer}</b> <span className="text-slate-500">({r.customer_email})</span> · sold by {r.shop_name}</p>
+          {r.items.map((i) => <p key={i.id} className="text-sm text-slate-600">{i.product_name} ({i.variant_name}) × {i.quantity}</p>)}
+          {r.reason && <p className="text-sm text-slate-600">Return reason: {r.reason}</p>}
+          {r.status === "pending" ? (
+            <form onSubmit={(e) => pay(e, r)} className="flex flex-col gap-2 sm:flex-row">
+              <input className="input" name="note" maxLength={200} placeholder="Note (e.g. UPI ref, optional)" />
+              <button className="btn whitespace-nowrap">Mark refund paid</button>
+            </form>
+          ) : (
+            <p className="text-sm text-green-700">Paid on {date(r.paid_at)}{r.note && ` · ${r.note}`}</p>
+          )}
+        </article>
       ))}
       <Pager data={state.data} page={page} setPage={setPage} />
     </Page>

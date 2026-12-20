@@ -6,6 +6,3 @@ media/
 staticfiles/
 node_modules/
 dist/
-
-# Local customer photos (production uses Cloudinary)
-backend/media/
