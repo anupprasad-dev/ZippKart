@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { useCallback, useEffect } from "react";
-import { date, ErrorText, Heart, Image, money, Page, Pager, Stars, useLoad } from "../components/ui.jsx";
+import { date, ErrorText, Heart, Image, money, Page, Pager, Stars, StockNote, useLoad } from "../components/ui.jsx";
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -38,7 +38,7 @@ export default function ProductPage() {
     <Page title="" state={state}>
       {p && (
         <div className="card grid gap-6 md:grid-cols-2">
-          <Image src={p.image_url} alt={p.name} className="h-72 w-full rounded-lg md:h-96" />
+          <Gallery key={p.id} images={p.images} name={p.name} />
           <div className="space-y-3">
             <p className="text-sm text-slate-500">{p.category_name} · Sold by {p.shop_name}</p>
             <div className="flex items-start justify-between gap-2">
@@ -57,9 +57,7 @@ export default function ProductPage() {
                 </button>
               ))}
             </div>
-            <p className={`text-sm font-medium ${variant?.stock ? "text-green-700" : "text-red-600"}`}>
-              {variant?.stock ? `${variant.stock} in stock` : "Out of stock"}
-            </p>
+            <StockNote stock={variant?.stock ?? 0} className="text-sm" />
             {(!user || user.role === "customer") && (
               <div className="flex gap-3">
                 <button className="btn" disabled={busy || !variant?.stock} onClick={() => add(false)}>Add to cart</button>
@@ -75,6 +73,28 @@ export default function ProductPage() {
       )}
       {p && <Reviews productId={p.id} onSaved={state.reload} />}
     </Page>
+  );
+}
+
+// images[0] is the cover photo the seller chose, so the page opens on it.
+function Gallery({ images, name }) {
+  const [index, setIndex] = useState(0);
+  if (!images.length) return <Image src="" alt={name} className="h-72 w-full rounded-lg md:h-96" />;
+  const shown = images[Math.min(index, images.length - 1)];
+  return (
+    <div className="min-w-0 space-y-2">{/* min-w-0: lets the thumbnail row scroll instead of widening the page */}
+      <Image src={shown.url} alt={`${name}, photo ${index + 1} of ${images.length}`} className="h-72 w-full rounded-lg bg-white md:h-96" />
+      {images.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto p-1">
+          {images.map((img, i) => (
+            <button key={img.id} type="button" onClick={() => setIndex(i)} aria-label={`Show photo ${i + 1}`} aria-current={i === index}
+              className={`size-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white ${i === index ? "border-brand" : "border-slate-200 hover:border-slate-400"}`}>
+              <img src={img.url} alt="" loading="lazy" className="size-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

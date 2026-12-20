@@ -19,11 +19,13 @@ class Category(models.Model):
 
 
 class Product(models.Model):
+    MIN_IMAGES = 6   # a product must have at least this many photos to be visible in the shop
+    MAX_IMAGES = 10
+
     seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name="products")
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
-    image_url = models.URLField(max_length=500, blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -32,6 +34,27 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def image_url(self):
+        """The cover photo, the one shown in product lists. Uses prefetched photos when the queryset has them."""
+        images = list(self.images.all())
+        cover = next((i for i in images if i.is_cover), images[0] if images else None)
+        return cover.url if cover else ""
+
+
+class ProductImage(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
+    url = models.URLField(max_length=500)
+    position = models.PositiveSmallIntegerField(default=0)
+    is_cover = models.BooleanField(default=False)  # the seller's choice for the front photo
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["product"], condition=models.Q(is_cover=True), name="one_cover_per_product"),
+            models.UniqueConstraint(fields=["product", "url"], name="unique_photo_per_product"),
+        ]
 
 
 class Variant(models.Model):
@@ -141,7 +164,8 @@ class SellerOrder(models.Model):
     commission = models.DecimalField(max_digits=12, decimal_places=2, default=0)  # Zippkart's cut of this part
     # When set, a Zippkart delivery partner (not the seller) delivers this part and collects the COD cash.
     delivery_partner = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="deliveries")
-    cash_collected_at = models.DateTimeField(null=True, blank=True)
+    picked_up_at = models.DateTimeField(null=True, blank=True)       # partner confirmed: "I took the product from the seller"
+    cash_collected_at = models.DateTimeField(null=True, blank=True)  # partner confirmed: "delivered, cash collected"
     delivered_at = models.DateTimeField(null=True, blank=True)
     return_reason = models.CharField(max_length=300, blank=True)
 

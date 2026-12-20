@@ -150,27 +150,46 @@ def assign_partner(part_id, partner):
     part = SellerOrder.objects.select_for_update().filter(id=part_id).first()
     if not part:
         raise NotFound("Order not found.")
-    if part.status not in ("confirmed", "shipped"):
-        raise ValidationError({"detail": "Only confirmed or shipped orders can be given to a delivery partner."})
-    if partner is not None and not (partner.role == "delivery" and partner.is_active):
+    if part.status != "confirmed" or part.picked_up_at:
+        raise ValidationError({"detail": "A delivery partner can be chosen only after the seller confirms the order, and before the product is picked up."})
+    if partner is None or not (partner.role == "delivery" and partner.is_active):
         raise ValidationError({"detail": "Choose an active delivery partner."})
     part.delivery_partner = partner
     part.save(update_fields=["delivery_partner"])
     return part
 
 
-@transaction.atomic
-def partner_deliver(partner, part_id):
+def _partner_part(partner, part_id):
     part = SellerOrder.objects.select_for_update().filter(id=part_id, delivery_partner=partner).first()
     if not part:
         raise NotFound("Order not found.")
-    if part.status == "confirmed":
-        raise ValidationError({"detail": "The seller has not shipped this order yet."})
+    return part
+
+
+@transaction.atomic
+def partner_pickup(partner, part_id):
+    """Partner confirms: 'I took the product from the seller.' The seller can mark it shipped only after this."""
+    part = _partner_part(partner, part_id)
+    if part.picked_up_at:
+        raise ValidationError({"detail": "You already confirmed taking this product."})
+    if part.status != "confirmed":
+        raise ValidationError({"detail": "This order is not ready for pick-up yet."})
+    part.picked_up_at = timezone.now()
+    part.save(update_fields=["picked_up_at"])
+    return part
+
+
+@transaction.atomic
+def partner_deliver(partner, part_id):
+    """Partner confirms: 'Delivered, and I collected the cash.' The seller can mark it delivered only after this.
+    The status stays 'shipped' until the seller confirms."""
+    part = _partner_part(partner, part_id)
+    if part.cash_collected_at:
+        raise ValidationError({"detail": "You already confirmed this delivery."})
     if part.status != "shipped":
-        raise ValidationError({"detail": "This order cannot be delivered now."})
-    now = timezone.now()
-    part.status, part.delivered_at, part.cash_collected_at = "delivered", now, now
-    part.save(update_fields=["status", "delivered_at", "cash_collected_at"])
+        raise ValidationError({"detail": "The seller has not marked this order shipped yet."})
+    part.cash_collected_at = timezone.now()
+    part.save(update_fields=["cash_collected_at"])
     return part
 
 
@@ -246,18 +265,37 @@ def _restock(part):
         Variant.objects.filter(id=item.variant_id).update(stock=F("stock") + item.quantity)
 
 
+def seller_blocker(part, new_status):
+    """Why the seller cannot move this part to new_status yet. Empty text means they can.
+
+    Hand-over rules: a delivery partner must be chosen and confirm taking the product before the seller marks it
+    shipped; the partner must confirm the delivery before the seller marks it delivered.
+    """
+    partner = part.delivery_partner.name if part.delivery_partner_id else ""
+    if new_status == "shipped":
+        if not part.delivery_partner_id:
+            return "Waiting for the admin to choose a delivery partner."
+        if not part.picked_up_at:
+            return f"Waiting for {partner} to confirm taking the product."
+    if new_status == "delivered" and part.delivery_partner_id and not part.cash_collected_at:
+        return f"Waiting for {partner} to confirm the delivery."
+    if new_status == "cancelled" and part.picked_up_at:
+        return "The delivery partner has already taken this product, so it cannot be cancelled now."
+    return ""
+
+
 @transaction.atomic
 def change_status(part_id, new_status):
     """Used by sellers. Moves a seller's part of an order to its next allowed status."""
-    part = SellerOrder.objects.select_for_update().get(id=part_id)
+    part = SellerOrder.objects.select_for_update(of=("self",)).select_related("delivery_partner").get(id=part_id)
     if new_status not in SellerOrder.NEXT[part.status]:
         raise ValidationError({"detail": f"Cannot change {part.status} to {new_status}."})
-    if new_status == "delivered" and part.delivery_partner_id:
-        raise ValidationError({"detail": "A Zippkart delivery partner will deliver this order."})
+    if blocker := seller_blocker(part, new_status):
+        raise ValidationError({"detail": blocker})
     if new_status in ("cancelled", "returned"):
         _restock(part)
     if new_status == "delivered":
-        part.delivered_at = timezone.now()
+        part.delivered_at = part.cash_collected_at or timezone.now()  # the 7 day return window starts when the customer got it
     part.status = new_status
     part.save()
     if new_status == "cancelled":
@@ -278,6 +316,8 @@ def customer_cancel(user, part_id):
     part = _own_part(user, part_id)
     if part.status not in ("placed", "confirmed"):
         raise ValidationError({"detail": "This order can no longer be cancelled because it is already " + part.status.replace("_", " ") + "."})
+    if part.picked_up_at:
+        raise ValidationError({"detail": "This order can no longer be cancelled because the delivery partner has already taken it."})
     _restock(part)
     part.status = "cancelled"
     part.save(update_fields=["status"])

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { Empty, ErrorText, Image, money, Page, useLoad } from "../components/ui.jsx";
+import { Empty, ErrorText, Image, money, Page, StockNote, useLoad } from "../components/ui.jsx";
 
 export default function Cart() {
   const state = useLoad("/cart/");
@@ -36,10 +36,11 @@ export default function Cart() {
                   <Link to={`/product/${i.product_id}`} className="font-semibold">{i.product_name}</Link>
                   <p className="text-sm text-slate-500">{i.variant_name}</p>
                   <p className="font-bold">{money(i.price)}</p>
+                  <StockNote stock={i.stock} />
                   <div className="flex flex-wrap items-center gap-2">
                     <button className="btn-light" aria-label="Decrease" disabled={i.quantity <= 1} onClick={() => change(i, "PATCH", { quantity: i.quantity - 1 })}>−</button>
                     <span className="w-6 text-center">{i.quantity}</span>
-                    <button className="btn-light" aria-label="Increase" disabled={i.quantity >= i.stock} onClick={() => change(i, "PATCH", { quantity: i.quantity + 1 })}>+</button>
+                    <button className="btn-light" aria-label="Increase" disabled={i.quantity >= i.stock} title={i.quantity >= i.stock ? "No more available" : undefined} onClick={() => change(i, "PATCH", { quantity: i.quantity + 1 })}>+</button>
                     <button className="ml-2 text-sm text-red-600" onClick={() => change(i, "DELETE")}>Remove</button>
                   </div>
                 </div>

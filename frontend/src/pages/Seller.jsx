@@ -3,11 +3,81 @@ import { api } from "../api.js";
 import { AddressText, date, DiscountLine, Empty, ErrorText, Image, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
 
 const blank = { name: "", price: "", stock: "" };
+const MIN_PHOTOS = 6; // must match Product.MIN_IMAGES / MAX_IMAGES in the backend
+const MAX_PHOTOS = 10;
+
+function PhotoPicker({ images, cover, visible, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const room = MAX_PHOTOS - images.length;
+  const enough = images.length >= MIN_PHOTOS;
+
+  const add = async (files) => {
+    const take = files.slice(0, room);
+    setProblem(files.length > room ? `You can have ${MAX_PHOTOS} photos at most, so ${files.length - room} were skipped.` : "");
+    setBusy(true);
+    const urls = [];
+    const failed = [];
+    for (const file of take) { // one by one, so the photos stay in the order you picked them
+      try {
+        const body = new FormData();
+        body.append("image", file);
+        urls.push((await api("/seller/upload/", { method: "POST", body })).url);
+      } catch (e) {
+        failed.push(`${file.name}: ${e.message}`);
+      }
+    }
+    setBusy(false);
+    if (failed.length) setProblem((p) => [p, ...failed].filter(Boolean).join(" "));
+    if (urls.length) onChange([...images, ...urls], cover || urls[0]);
+  };
+
+  const remove = (url) => {
+    const next = images.filter((u) => u !== url);
+    onChange(next, url === cover ? next[0] || "" : cover);
+  };
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold">Photos</p>
+      <p className={`text-sm ${enough ? "text-green-700" : "text-amber-700"}`}>
+        {images.length} of {MIN_PHOTOS} photos added{enough ? "." : visible ? ` · add ${MIN_PHOTOS - images.length} more.` : ". A draft can be saved with fewer, but you need 6 to show it in the shop."}
+      </p>
+      <p className="text-xs text-slate-500">Tap "Make cover" on the photo you want customers to see first. JPG, PNG or WEBP, up to 5 MB each.</p>
+      {images.length > 0 && (
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          {images.map((url, i) => (
+            <li key={url} className={`rounded-lg border-2 p-1 ${url === cover ? "border-brand" : "border-slate-200"}`}>
+              <div className="relative">
+                <img src={url} alt={`Photo ${i + 1}`} className="aspect-square w-full rounded object-cover" />
+                {url === cover && <span className="absolute left-1 top-1 rounded bg-brand px-1.5 py-0.5 text-[11px] font-bold text-white">Cover</span>}
+              </div>
+              <div className="mt-1 flex flex-col items-stretch gap-1">
+                {url !== cover && <button type="button" className="btn-light px-2 py-1 text-xs" disabled={busy} onClick={() => onChange(images, url)}>Make cover</button>}
+                <button type="button" className="text-xs text-red-600 disabled:opacity-50" disabled={busy} onClick={() => remove(url)}>Remove</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {room > 0 && (
+        <label className={`btn-light cursor-pointer focus-within:outline-2 focus-within:outline-brand ${busy ? "pointer-events-none opacity-60" : ""}`}>
+          {busy ? "Uploading..." : images.length ? "+ Add more photos" : "+ Add photos"}
+          <input type="file" multiple accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busy}
+            onChange={(e) => { const files = Array.from(e.target.files); e.target.value = ""; add(files); }} />
+        </label>
+      )}
+      <ErrorText>{problem}</ErrorText>
+    </div>
+  );
+}
 
 function ProductForm({ product, onDone, onCancel }) {
   const categories = useLoad("/seller/categories/").data || [];
   const [form, setForm] = useState(
-    product || { name: "", description: "", category: "", image_url: "", is_active: true, variants: [{ ...blank, name: "Default" }] }
+    product
+      ? { ...product, images: product.images.map((i) => i.url), cover: (product.images.find((i) => i.is_cover) || product.images[0])?.url || "" }
+      : { name: "", description: "", category: "", is_active: true, images: [], cover: "", variants: [{ ...blank, name: "Default" }] }
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,30 +85,19 @@ function ProductForm({ product, onDone, onCancel }) {
   const setVariant = (index, key, value) =>
     set("variants", form.variants.map((v, i) => (i === index ? { ...v, [key]: value } : v)));
 
-  const upload = async (file) => {
-    if (!file) return;
-    setError("");
-    setBusy(true);
-    try {
-      const body = new FormData();
-      body.append("image", file);
-      set("image_url", (await api("/seller/upload/", { method: "POST", body })).url);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const save = async (e) => {
     e.preventDefault();
     setError("");
+    if (form.is_active && form.images.length < MIN_PHOTOS) {
+      setError(`Add at least ${MIN_PHOTOS} photos (you have ${form.images.length}), or untick "Visible in shop" to save a draft.`);
+      return;
+    }
     setBusy(true);
     try {
-      const { id, name, description, category, image_url, is_active, variants } = form;
+      const { id, name, description, category, is_active, variants, images, cover } = form;
       await api(id ? `/seller/products/${id}/` : "/seller/products/", {
         method: id ? "PATCH" : "POST",
-        body: { name, description, category, image_url, is_active, variants },
+        body: { name, description, category, is_active, variants, images, cover },
       });
       onDone();
     } catch (err) {
@@ -61,10 +120,8 @@ function ProductForm({ product, onDone, onCancel }) {
         </p>
       )}
       <textarea className="input" rows="3" placeholder="Description" value={form.description} onChange={(e) => set("description", e.target.value)} />
-      <div className="flex items-center gap-3">
-        <Image src={form.image_url} alt="Preview" className="size-20 rounded-lg" />
-        <input type="file" accept="image/png,image/jpeg,image/webp" className="text-sm" onChange={(e) => upload(e.target.files[0])} />
-      </div>
+      <PhotoPicker images={form.images} cover={form.cover} visible={form.is_active}
+        onChange={(images, cover) => { setError(""); setForm((f) => ({ ...f, images, cover })); }} />
       <p className="text-sm font-semibold">Variants (size / colour / storage)</p>
       {form.variants.map((v, i) => (
         <div key={v.id || `new-${i}`} className="grid grid-cols-[2fr_1fr_1fr_auto] gap-2">
@@ -106,6 +163,7 @@ export function SellerProducts() {
           <div className="flex-1">
             <p className="font-semibold">{p.name} {!p.is_active && <span className="text-xs text-red-600">(hidden)</span>}</p>
             <p className="text-sm text-slate-500">{p.variants.map((v) => `${v.name}: ${money(v.price)} (${v.stock})`).join(" · ")}</p>
+            {p.images.length < MIN_PHOTOS && <p className="text-xs font-semibold text-amber-700">Needs {MIN_PHOTOS} photos ({p.images.length}/{MIN_PHOTOS}). Edit to add more.</p>}
           </div>
           <button className="btn-light" onClick={() => setEditing(p)}>Edit</button>
         </div>
@@ -148,8 +206,13 @@ export function SellerOrders() {
           <Items items={part.items} />
           <DiscountLine value={part.discount} label="Coupon discount (customer pays less)" />
           {part.delivery_partner_name && (
-            <p className="rounded-lg bg-blue-50 p-2 text-sm">Zippkart delivery partner <b>{part.delivery_partner_name}</b> will deliver this order and collect the cash. Mark it shipped when you hand it over.</p>
+            <p className="rounded-lg bg-blue-50 p-2 text-sm">
+              Zippkart delivery partner <b>{part.delivery_partner_name}</b> will take this order and collect the cash.
+              {part.picked_up_at && " They confirmed taking the product."}
+              {part.partner_delivered_at && (part.status === "shipped" ? " They confirmed the delivery, please mark it delivered." : " They confirmed the delivery.")}
+            </p>
           )}
+          {part.waiting_for && <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800">{part.waiting_for}</p>}
           {part.return_reason && <p className="rounded-lg bg-orange-50 p-2 text-sm">Customer return reason: {part.return_reason}</p>}
           <p className="text-right font-bold">Collect (COD): {money(part.subtotal)}</p>
           <p className="text-right text-xs text-slate-500">Zippkart commission on this order: {money(part.commission)}</p>
@@ -192,8 +255,8 @@ export function SellerEarnings() {
         ))}
       </div>
       <p className="card text-sm text-slate-600">
-        When you deliver yourself, the customer pays you cash and you owe Zippkart the commission. When a Zippkart delivery partner delivers,
-        Zippkart collects the cash and pays you the sale amount minus commission. Commission is charged only on delivered orders, after any coupon discount;
+        A Zippkart delivery partner takes every order from you and collects the cash from the customer, so Zippkart
+        pays you the sale amount minus commission. Commission is charged only on delivered orders, after any coupon discount;
         cancelled and returned orders carry none. The admin records every payment here.
       </p>
     </Page>

@@ -1,6 +1,6 @@
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
-import { Empty, Heart, Image, money, Page, Pager, Stars, useLoad } from "../components/ui.jsx";
+import { Empty, Heart, Image, money, Page, Pager, Stars, StockNote, useLoad } from "../components/ui.jsx";
 
 export default function Home() {
   const [params, setParams] = useSearchParams();
@@ -53,7 +53,7 @@ export default function Home() {
               <p className="mt-1 font-bold">
                 {p.variants.length ? money(Math.min(...p.variants.map((v) => Number(v.price)))) : "Unavailable"}
               </p>
-              {p.variants.every((v) => v.stock === 0) && <p className="text-xs font-semibold text-red-600">Out of stock</p>}
+              <StockNote stock={p.variants.reduce((n, v) => n + v.stock, 0)} />
               </Link>
             </div>
           ))}

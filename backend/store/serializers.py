@@ -1,15 +1,17 @@
 from decimal import Decimal
 
+from django.conf import settings
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from django.db.models import Avg
 from rest_framework import serializers
 
-from .services import return_window_open
+from .services import return_window_open, seller_blocker
 from accounts.models import User
 
-from .models import Address, CartItem, CashDeposit, Category, CommissionPayment, Coupon, Order, OrderItem, Product, Review, SellerOrder, Variant
+from .models import Address, CartItem, CashDeposit, Category, CommissionPayment, Coupon, Order, OrderItem, Product, ProductImage, Review, SellerOrder, Variant
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -26,8 +28,37 @@ class VariantSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "price", "stock"]
 
 
+class ProductImageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductImage
+        fields = ["id", "url", "is_cover"]
+
+
+def valid_image_url(url):
+    """Only photos uploaded through our own upload button are accepted, never any link a seller types in."""
+    if url.startswith("https://res.cloudinary.com/"):
+        return True
+    return settings.DEBUG and f"{settings.MEDIA_URL}products/" in url  # local dev storage
+
+
+def save_images(product, urls, cover):
+    """Make the product's photos exactly `urls`, in that order, with one cover (the first photo if none is chosen)."""
+    cover = cover or (urls[0] if urls else "")
+    existing = {i.url: i for i in product.images.all()}
+    product.images.exclude(url__in=urls).delete()
+    product.images.update(is_cover=False)  # clear first, because a product may have only one cover
+    for position, url in enumerate(urls):
+        image = existing.get(url)
+        if image:
+            image.position, image.is_cover = position, url == cover
+            image.save(update_fields=["position", "is_cover"])
+        else:
+            ProductImage.objects.create(product=product, url=url, position=position, is_cover=url == cover)
+
+
 class ProductSerializer(serializers.ModelSerializer):
     variants = serializers.SerializerMethodField()
+    images = serializers.SerializerMethodField()
     category_name = serializers.CharField(source="category.name", read_only=True)
     shop_name = serializers.CharField(source="seller.shop_name", read_only=True)
     avg_rating = serializers.SerializerMethodField()
@@ -35,8 +66,13 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "name", "description", "image_url", "category", "category_name",
+        fields = ["id", "name", "description", "image_url", "images", "category", "category_name",
                   "shop_name", "is_active", "avg_rating", "review_count", "variants"]
+
+    def get_images(self, product):
+        # the cover comes first, so the product page opens on the photo the seller chose
+        photos = sorted(product.images.all(), key=lambda i: (not i.is_cover, i.position, i.id))
+        return ProductImageSerializer(photos, many=True).data
 
     def _stats(self, product):
         # lists are annotated in the view; single products fall back to one small query
@@ -58,26 +94,56 @@ class ProductSerializer(serializers.ModelSerializer):
 
 class ProductWriteSerializer(serializers.ModelSerializer):
     variants = VariantSerializer(many=True, allow_empty=False)
+    images = serializers.ListField(child=serializers.URLField(max_length=500), required=False,
+                                   max_length=Product.MAX_IMAGES, write_only=True)
+    cover = serializers.URLField(max_length=500, required=False, allow_blank=True, write_only=True)
 
     class Meta:
         model = Product
-        fields = ["id", "name", "description", "image_url", "category", "is_active", "variants"]
+        fields = ["id", "name", "description", "category", "is_active", "variants", "images", "cover"]
+
+    def validate_images(self, urls):
+        if len(set(urls)) != len(urls):
+            raise serializers.ValidationError("The same photo was added twice.")
+        if not all(valid_image_url(u) for u in urls):
+            raise serializers.ValidationError("Please add photos with the Upload button.")
+        return urls
+
+    def validate(self, data):
+        product, urls, cover = self.instance, data.get("images"), data.get("cover")
+        visible = data.get("is_active", product.is_active if product else True)
+        have = len(urls) if urls is not None else (product.images.count() if product else 0)
+        if visible and have < Product.MIN_IMAGES:
+            raise serializers.ValidationError({"images": (
+                f"A product needs at least {Product.MIN_IMAGES} photos to be visible in the shop (you have {have}). "
+                "Add more photos, or untick 'Visible in shop' to save it as a draft.")})
+        if cover:
+            pool = urls if urls is not None else (list(product.images.values_list("url", flat=True)) if product else [])
+            if cover not in pool:
+                raise serializers.ValidationError({"cover": "The cover photo must be one of the product's photos."})
+        return data
 
     @transaction.atomic
     def create(self, data):
-        variants = data.pop("variants")
+        variants, urls, cover = data.pop("variants"), data.pop("images", []), data.pop("cover", "")
         product = Product.objects.create(**data)
         for v in variants:
             v.pop("id", None)
             Variant.objects.create(product=product, **v)
+        save_images(product, urls, cover)
         return product
 
     @transaction.atomic
     def update(self, product, data):
-        variants = data.pop("variants", None)
+        variants, urls, cover = data.pop("variants", None), data.pop("images", None), data.pop("cover", "")
         for key, value in data.items():
             setattr(product, key, value)
         product.save()
+        if urls is not None:
+            save_images(product, urls, cover)
+        elif cover:  # only the cover was changed
+            product.images.update(is_cover=False)
+            product.images.filter(url=cover).update(is_cover=True)
         if variants is not None:
             keep = []
             for v in variants:
@@ -130,14 +196,15 @@ class PartSerializer(serializers.ModelSerializer):
     can_return = serializers.SerializerMethodField()
     delivery_partner = serializers.IntegerField(source="delivery_partner_id", read_only=True)
     delivery_partner_name = serializers.CharField(source="delivery_partner.name", read_only=True, default="")
+    partner_delivered_at = serializers.DateTimeField(source="cash_collected_at", read_only=True)
 
     class Meta:
         model = SellerOrder
         fields = ["id", "shop_name", "status", "subtotal", "discount", "items", "return_reason", "can_cancel", "can_return",
-                  "delivery_partner", "delivery_partner_name"]
+                  "delivery_partner", "delivery_partner_name", "picked_up_at", "partner_delivered_at"]
 
     def get_can_cancel(self, part):
-        return part.status in ("placed", "confirmed")
+        return part.status in ("placed", "confirmed") and not part.picked_up_at
 
     def get_can_return(self, part):
         return return_window_open(part)
@@ -158,13 +225,21 @@ class SellerOrderSerializer(PartSerializer):
     created_at = serializers.DateTimeField(source="order.created_at", read_only=True)
     shipping_address = serializers.JSONField(source="order.shipping_address", read_only=True)
     next_statuses = serializers.SerializerMethodField()
+    waiting_for = serializers.SerializerMethodField()
 
     class Meta(PartSerializer.Meta):
-        fields = PartSerializer.Meta.fields + ["order_id", "created_at", "shipping_address", "next_statuses", "commission"]
+        fields = PartSerializer.Meta.fields + ["order_id", "created_at", "shipping_address", "next_statuses", "waiting_for", "commission"]
 
     def get_next_statuses(self, part):
-        # when a Zippkart delivery partner is assigned, only the partner can mark it delivered
-        return [x for x in SellerOrder.NEXT[part.status] if not (x == "delivered" and part.delivery_partner_id)]
+        # only the steps the seller can really take now
+        return [x for x in SellerOrder.NEXT[part.status] if not seller_blocker(part, x)]
+
+    def get_waiting_for(self, part):
+        # what the seller's main next step is waiting for (cancel is a side step, so it is not counted)
+        for x in SellerOrder.NEXT[part.status]:
+            if x != "cancelled":
+                return seller_blocker(part, x)
+        return ""
 
 
 class ReviewSerializer(serializers.ModelSerializer):
@@ -244,15 +319,19 @@ class DeliveryPartSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     shipping_address = serializers.JSONField(source="order.shipping_address", read_only=True)
     created_at = serializers.DateTimeField(source="order.created_at", read_only=True)
+    can_pickup = serializers.SerializerMethodField()
     can_deliver = serializers.SerializerMethodField()
 
     class Meta:
         model = SellerOrder
         fields = ["id", "order_id", "shop_name", "status", "subtotal", "items", "shipping_address",
-                  "created_at", "cash_collected_at", "can_deliver"]
+                  "created_at", "picked_up_at", "cash_collected_at", "can_pickup", "can_deliver"]
+
+    def get_can_pickup(self, part):
+        return part.status == "confirmed" and part.picked_up_at is None
 
     def get_can_deliver(self, part):
-        return part.status == "shipped"
+        return part.status == "shipped" and part.cash_collected_at is None
 
 
 class DeliveryPartnerSerializer(serializers.ModelSerializer):

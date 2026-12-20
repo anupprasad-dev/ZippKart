@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 
+// Stock is shown only when it is running low. At LOW_STOCK or more we say nothing; at 0 we say "Out of stock".
+export const LOW_STOCK = 5;
+
+export function StockNote({ stock, className = "text-xs" }) {
+  if (stock === 0) return <p className={`${className} font-semibold text-red-600`}>Out of stock</p>;
+  if (stock < LOW_STOCK) return <p className={`${className} font-semibold text-amber-700`}>Only {stock} left</p>;
+  return null;
+}
+
 export const money = (n) => "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 export const date = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 

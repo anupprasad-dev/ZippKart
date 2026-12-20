@@ -19,10 +19,10 @@ from . import serializers as s
 from .models import Address, CartItem, CashDeposit, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer, IsDeliveryPartner
 from .services import (EARNED, assign_partner, commission_ledger, ledger_row, partner_cash, partner_deliver, partner_row,
-                       record_cash_deposit, record_commission_payment, change_status, customer_cancel, customer_return, evaluate_coupon, find_coupon,
+                       partner_pickup, record_cash_deposit, record_commission_payment, change_status, customer_cancel, customer_return, evaluate_coupon, find_coupon,
                        has_bought, place_cod_order)
 
-PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_related("variants")
+PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_related("variants", "images")
             .annotate(avg_rating=Avg("reviews__rating"), review_count=Count("reviews", distinct=True))
             .order_by("-created_at", "-id"))  # annotate() drops Meta.ordering, so set it again for stable pages
 ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller", "parts__delivery_partner")
@@ -142,7 +142,8 @@ class CartViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete"]
 
     def get_queryset(self):
-        return CartItem.objects.filter(user=self.request.user).select_related("variant__product")
+        return (CartItem.objects.filter(user=self.request.user)
+                .select_related("variant__product").prefetch_related("variant__product__images"))
 
     def create(self, request):
         vid = str(request.data.get("variant", ""))
@@ -314,6 +315,7 @@ class AdminStats(APIView):
             "products": Product.objects.filter(is_active=True).count(),
             "orders": Order.objects.count(),
             "delivered_sales": sales,
+            "waiting_for_partner": SellerOrder.objects.filter(status="confirmed", delivery_partner__isnull=True).count(),
             "commission_earned": sum(r["commission"] for r in ledger.values()),
             "commission_due": sum(max(r["due"], 0) for r in ledger.values()),          # sellers owe Zippkart
             "payable_to_sellers": sum(max(-r["due"], 0) for r in ledger.values()),    # Zippkart owes sellers
@@ -395,13 +397,9 @@ class AdminOrderViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=["post"], url_path=r"parts/(?P<part_id>\d+)/assign")
     def assign(self, request, part_id):
-        partner_id = request.data.get("partner")
-        partner = None
-        if partner_id not in (None, ""):
-            partner = User.objects.filter(id=partner_id, role="delivery").first() if str(partner_id).isdigit() else None
-            if not partner:
-                raise ValidationError({"detail": "Choose an active delivery partner."})
-        part = assign_partner(int(part_id), partner)
+        partner_id = str(request.data.get("partner") or "")
+        partner = User.objects.filter(id=partner_id, role="delivery").first() if partner_id.isdigit() else None
+        part = assign_partner(int(part_id), partner)  # refuses an empty or unusable choice
         return Response(s.PartSerializer(SellerOrder.objects.select_related("seller", "delivery_partner")
                                          .prefetch_related("items").get(id=part.id)).data)
 
@@ -448,18 +446,25 @@ class DeliveryPartViewSet(viewsets.ReadOnlyModelViewSet):
               .select_related("order", "seller").prefetch_related("items"))
         if self.request.query_params.get("done"):
             return qs.filter(cash_collected_at__isnull=False).order_by("-cash_collected_at")
-        return qs.filter(status__in=["confirmed", "shipped"]).order_by("id")
+        return qs.filter(status__in=["confirmed", "shipped"], cash_collected_at__isnull=True).order_by("id")
+
+    def _fresh(self, part):
+        return Response(self.get_serializer(SellerOrder.objects.select_related("order", "seller")
+                                            .prefetch_related("items").get(id=part.id)).data)
+
+    @action(detail=True, methods=["post"])
+    def pickup(self, request, pk=None):
+        return self._fresh(partner_pickup(request.user, int(pk)))
 
     @action(detail=True, methods=["post"])
     def deliver(self, request, pk=None):
-        part = partner_deliver(request.user, int(pk))
-        return Response(self.get_serializer(self.get_queryset().model.objects.select_related("order", "seller")
-                                            .prefetch_related("items").get(id=part.id)).data)
+        return self._fresh(partner_deliver(request.user, int(pk)))
 
 
 class DeliverySummary(APIView):
     permission_classes = [IsDeliveryPartner]
 
     def get(self, request):
-        waiting = SellerOrder.objects.filter(delivery_partner=request.user, status__in=["confirmed", "shipped"]).count()
+        waiting = SellerOrder.objects.filter(delivery_partner=request.user, status__in=["confirmed", "shipped"],
+                                             cash_collected_at__isnull=True).count()
         return Response({**partner_row(request.user.id), "active": waiting})

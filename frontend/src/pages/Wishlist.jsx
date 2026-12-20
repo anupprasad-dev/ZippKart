@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
-import { Empty, Heart, Image, money, Page, Stars, useLoad } from "../components/ui.jsx";
+import { Empty, Heart, Image, money, Page, Stars, StockNote, useLoad } from "../components/ui.jsx";
 
 export default function Wishlist() {
   const state = useLoad("/wishlist/");
@@ -18,6 +18,7 @@ export default function Wishlist() {
               <h2 className="mt-2 line-clamp-2 text-sm font-semibold">{p.name}</h2>
               <Stars value={p.avg_rating} count={p.review_count} />
               <p className="mt-1 font-bold">{p.variants.length ? money(Math.min(...p.variants.map((v) => Number(v.price)))) : "Unavailable"}</p>
+              <StockNote stock={p.variants.reduce((n, v) => n + v.stock, 0)} />
             </Link>
           </div>
         ))}

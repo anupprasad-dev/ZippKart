@@ -6,7 +6,13 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import Category, CommissionPayment, Coupon, CouponUse, Order, OrderItem, Product, Review, SellerOrder, Variant
+from .models import (Category, CommissionPayment, Coupon, CouponUse, Order, OrderItem, Product, ProductImage,
+                     Review, SellerOrder, Variant)
+
+
+def photos(n):
+    """n photo links that look like our Cloudinary uploads."""
+    return [f"https://res.cloudinary.com/demo/image/upload/zippkart/p{i}.jpg" for i in range(n)]
 
 
 class FlowTests(APITestCase):
@@ -83,7 +89,7 @@ class FlowTests(APITestCase):
         res = self.client.post("/api/auth/login/", {"email": "S1@x.com", "password": "pass-Word-123"})
         self.assertEqual(res.status_code, 200)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
-        body = {"name": "Phone", "category": Category.objects.get().id,
+        body = {"name": "Phone", "category": Category.objects.get().id, "images": photos(6),
                 "variants": [{"name": "128GB", "price": "999", "stock": 3}]}
         res = self.client.post("/api/seller/products/", body, format="json")
         self.assertEqual(res.status_code, 201, res.data)
@@ -391,50 +397,104 @@ class FlowTests(APITestCase):
         self.client.credentials()
         self.assertEqual(self.client.post("/api/auth/login/", {"email": "dev@x.com", "password": "pass-Word-123"}).status_code, 401)
 
-    def test_assign_and_deliver_flow(self):
+    def test_assign_pickup_ship_deliver_handshake(self):
         part = self.place(self.customer).data["parts"][0]
         pid = part["id"]
         dev, other = self.partner(), self.partner("e@x.com")
-        self.login(self.admin_user())
+        admin = self.admin_user()
+        self.login(admin)
         url = f"/api/admin/orders/parts/{pid}/assign/"
         self.assertEqual(self.client.post(url, {"partner": dev.id}).status_code, 400)  # still 'placed'
         self.set_status(pid, "confirmed")
+        self.assertEqual(self.client.get("/api/admin/stats/").data["waiting_for_partner"], 1)
         self.assertEqual(self.client.post(url, {"partner": self.customer.id}).status_code, 400)  # not a partner
         self.assertEqual(self.client.post(url, {"partner": 99999}).status_code, 400)
+        self.assertEqual(self.client.post(url, {}).status_code, 400)  # a partner is a must
         res = self.client.post(url, {"partner": dev.id})
         self.assertEqual((res.status_code, res.data["delivery_partner_name"]), (200, "Dev"))
+        self.assertEqual(self.client.get("/api/admin/stats/").data["waiting_for_partner"], 0)
 
         seller = SellerOrder.objects.get(id=pid).seller
-        self.login(dev)
-        self.assertEqual(self.client.post(f"/api/delivery/parts/{pid}/deliver/").status_code, 400)  # seller has not shipped
+        status_url = f"/api/seller/orders/{pid}/status/"
+        # seller cannot ship before the partner confirms taking the product
         self.login(seller)
-        self.client.post(f"/api/seller/orders/{pid}/status/", {"status": "shipped"})
         row = self.client.get("/api/seller/orders/").data["results"][0]
-        self.assertNotIn("delivered", row["next_statuses"])
-        self.assertEqual(self.client.post(f"/api/seller/orders/{pid}/status/", {"status": "delivered"}).status_code, 400)
-
+        self.assertNotIn("shipped", row["next_statuses"])
+        self.assertIn("Dev", row["waiting_for"])
+        self.assertEqual(self.client.post(status_url, {"status": "shipped"}).status_code, 400)
+        # partner cannot deliver what is not shipped, and others cannot touch the job
+        self.login(dev)
+        self.assertEqual(self.client.post(f"/api/delivery/parts/{pid}/deliver/").status_code, 400)
         self.login(other)
-        self.assertEqual(self.client.post(f"/api/delivery/parts/{pid}/deliver/").status_code, 404)  # someone else's job
-        self.assertEqual(self.client.get("/api/delivery/parts/").data["count"], 0)
+        self.assertEqual(self.client.post(f"/api/delivery/parts/{pid}/pickup/").status_code, 404)
         self.login(dev)
         listed = self.client.get("/api/delivery/parts/").data["results"][0]
-        self.assertEqual(listed["shipping_address"]["city"], "b")  # partner can see where to go
-        self.assertTrue(listed["can_deliver"])
+        self.assertEqual(listed["shipping_address"]["city"], "b")
+        self.assertEqual((listed["can_pickup"], listed["can_deliver"]), (True, False))
+        res = self.client.post(f"/api/delivery/parts/{pid}/pickup/")
+        self.assertEqual((res.status_code, res.data["can_pickup"]), (200, False))
+        self.assertEqual(self.client.post(f"/api/delivery/parts/{pid}/pickup/").status_code, 400)  # not twice
+        # after pick-up the order can no longer be cancelled, by the seller or the customer
+        self.login(seller)
+        row = self.client.get("/api/seller/orders/").data["results"][0]
+        self.assertEqual(row["next_statuses"], ["shipped"])
+        self.assertEqual(self.client.post(status_url, {"status": "cancelled"}).status_code, 400)
+        self.login(self.customer)
+        shown = [p for p in self.client.get("/api/orders/").data["results"][0]["parts"] if p["id"] == pid][0]
+        self.assertFalse(shown["can_cancel"])
+        self.assertEqual(self.client.post(f"/api/orders/parts/{pid}/cancel/").status_code, 400)
+        # partner cannot be changed after pick-up
+        self.login(admin)
+        self.assertEqual(self.client.post(url, {"partner": other.id}).status_code, 400)
+
+        self.login(seller)
+        self.assertEqual(self.client.post(status_url, {"status": "shipped"}).status_code, 200)
+        # seller cannot mark delivered before the partner confirms the delivery
+        row = self.client.get("/api/seller/orders/").data["results"][0]
+        self.assertEqual(row["next_statuses"], [])
+        self.assertEqual(self.client.post(status_url, {"status": "delivered"}).status_code, 400)
+
+        self.login(dev)
+        self.assertTrue(self.client.get("/api/delivery/parts/").data["results"][0]["can_deliver"])
         res = self.client.post(f"/api/delivery/parts/{pid}/deliver/")
-        self.assertEqual((res.status_code, res.data["status"]), (200, "delivered"))
+        self.assertEqual((res.status_code, res.data["status"]), (200, "shipped"))  # the seller closes it last
         self.assertEqual(self.client.post(f"/api/delivery/parts/{pid}/deliver/").status_code, 400)  # not twice
+        self.assertEqual(self.client.get("/api/delivery/parts/").data["count"], 0)
         self.assertEqual(self.client.get("/api/delivery/parts/?done=1").data["count"], 1)
+        # cash is with the partner now, but the sale is not final until the seller confirms
         self.assertEqual(self.client.get("/api/delivery/summary/").data["in_hand"], Decimal(part["subtotal"]))
+
+        self.login(seller)
+        row = self.client.get("/api/seller/orders/").data["results"][0]
+        self.assertEqual(row["next_statuses"], ["delivered"])
+        res = self.client.post(status_url, {"status": "delivered"})
+        self.assertEqual((res.status_code, res.data["status"]), (200, "delivered"))
+        done = SellerOrder.objects.get(id=pid)
+        self.assertEqual(done.delivered_at, done.cash_collected_at)
         self.login(self.customer)  # customer sees who delivered
         shown = [p for p in self.client.get("/api/orders/").data["results"][0]["parts"] if p["id"] == pid][0]
         self.assertEqual(shown["delivery_partner_name"], "Dev")
+        self.assertIsNotNone(shown["partner_delivered_at"])
 
-    def test_unassigned_orders_still_delivered_by_seller(self):
+    def test_seller_cannot_ship_without_a_partner(self):
         part = self.place(self.customer).data["parts"][0]
-        self.set_status(part["id"], "shipped")
+        self.set_status(part["id"], "confirmed")
         seller = SellerOrder.objects.get(id=part["id"]).seller
         self.login(seller)
-        self.assertEqual(self.client.post(f"/api/seller/orders/{part['id']}/status/", {"status": "delivered"}).status_code, 200)
+        row = self.client.get("/api/seller/orders/").data["results"][0]
+        self.assertIn("admin", row["waiting_for"])
+        res = self.client.post(f"/api/seller/orders/{part['id']}/status/", {"status": "shipped"})
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(SellerOrder.objects.get(id=part["id"]).status, "confirmed")
+
+    def test_partner_cannot_pickup_unconfirmed_and_only_own_jobs_are_listed(self):
+        part = self.place(self.customer).data["parts"][0]
+        dev = self.partner()
+        SellerOrder.objects.filter(id=part["id"]).update(delivery_partner=dev)  # status is still 'placed'
+        self.login(dev)
+        self.assertEqual(self.client.post(f"/api/delivery/parts/{part['id']}/pickup/").status_code, 400)
+        self.login(self.customer)
+        self.assertEqual(self.client.post(f"/api/delivery/parts/{part['id']}/pickup/").status_code, 403)
 
     def test_cash_deposits(self):
         part = self.place(self.customer).data["parts"][0]
@@ -484,3 +544,84 @@ class FlowTests(APITestCase):
         self.login(dev)
         for url in ["/api/admin/stats/", "/api/seller/orders/", "/api/orders/", "/api/cart/", "/api/admin/orders/"]:
             self.assertEqual(self.client.get(url).status_code, 403, url)
+
+
+    # ---------- product photos ----------
+    def phone(self, **extra):
+        return {"name": "Phone", "category": Category.objects.get().id,
+                "variants": [{"name": "128GB", "price": "999", "stock": 3}], **extra}
+
+    def test_product_needs_six_photos(self):
+        self.login(self.sellers[0])
+        for n in (0, 1, 5):
+            res = self.client.post("/api/seller/products/", self.phone(images=photos(n)), format="json")
+            self.assertEqual(res.status_code, 400, n)
+            self.assertIn("at least 6", str(res.data["images"]), n)
+        self.assertEqual(self.client.post("/api/seller/products/", self.phone(), format="json").status_code, 400)  # none sent
+        self.assertEqual(Product.objects.filter(name="Phone").count(), 0)  # nothing half-saved
+        res = self.client.post("/api/seller/products/", self.phone(images=photos(6)), format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(len(res.data["images"]), 6)
+        self.assertEqual(res.data["image_url"], photos(6)[0])  # no cover chosen: the first photo is the cover
+
+    def test_seller_chooses_the_cover_photo(self):
+        self.login(self.sellers[0])
+        res = self.client.post("/api/seller/products/", self.phone(images=photos(8), cover=photos(8)[3]), format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        pid = res.data["id"]
+        self.assertEqual((res.data["image_url"], res.data["images"][0]["url"], res.data["images"][0]["is_cover"]),
+                         (photos(8)[3], photos(8)[3], True))
+        self.assertEqual(sum(i["is_cover"] for i in res.data["images"]), 1)
+        self.client.force_authenticate(None)  # customers see the same cover in lists and on the product page
+        listed = next(p for p in self.client.get("/api/products/").data["results"] if p["id"] == pid)
+        self.assertEqual(listed["image_url"], photos(8)[3])
+        self.assertEqual(self.client.get(f"/api/products/{pid}/").data["images"][0]["url"], photos(8)[3])
+        # change only the cover
+        self.login(self.sellers[0])
+        res = self.client.patch(f"/api/seller/products/{pid}/", {"cover": photos(8)[7]}, format="json")
+        self.assertEqual((res.status_code, res.data["image_url"]), (200, photos(8)[7]))
+        self.assertEqual(ProductImage.objects.filter(product_id=pid, is_cover=True).count(), 1)
+        bad = self.client.patch(f"/api/seller/products/{pid}/", {"cover": "https://res.cloudinary.com/demo/other.jpg"}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(self.client.get(f"/api/seller/products/{pid}/").data["image_url"], photos(8)[7])  # unchanged
+
+    def test_only_uploaded_photos_no_duplicates_and_a_maximum(self):
+        self.login(self.sellers[0])
+        evil = photos(5) + ["https://evil.example.com/tracker.jpg"]
+        self.assertEqual(self.client.post("/api/seller/products/", self.phone(images=evil), format="json").status_code, 400)
+        twice = photos(5) + [photos(5)[0]]
+        self.assertEqual(self.client.post("/api/seller/products/", self.phone(images=twice), format="json").status_code, 400)
+        self.assertEqual(self.client.post("/api/seller/products/", self.phone(images=photos(11)), format="json").status_code, 400)
+        self.assertEqual(self.client.post("/api/seller/products/", self.phone(images=photos(10)), format="json").status_code, 201)
+
+    def test_draft_can_have_fewer_photos_but_cannot_go_live(self):
+        self.login(self.sellers[0])
+        res = self.client.post("/api/seller/products/", self.phone(images=photos(2), is_active=False), format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        url = f"/api/seller/products/{res.data['id']}/"
+        self.assertEqual(self.client.patch(url, {"is_active": True}, format="json").status_code, 400)
+        self.assertEqual(self.client.patch(url, {"is_active": True, "images": photos(5)}, format="json").status_code, 400)
+        ok = self.client.patch(url, {"is_active": True, "images": photos(6)}, format="json")
+        self.assertEqual((ok.status_code, len(ok.data["images"])), (200, 6))
+
+    def test_replacing_photos_and_other_sellers_cannot_touch_them(self):
+        self.login(self.sellers[0])
+        pid = self.client.post("/api/seller/products/", self.phone(images=photos(6)), format="json").data["id"]
+        url = f"/api/seller/products/{pid}/"
+        res = self.client.patch(url, {"images": photos(8)[2:], "cover": photos(8)[7]}, format="json")  # drops p0,p1, adds p6,p7
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(set(ProductImage.objects.filter(product_id=pid).values_list("url", flat=True)), set(photos(8)[2:]))
+        self.assertEqual(res.data["image_url"], photos(8)[7])
+        self.login(self.sellers[1])
+        self.assertEqual(self.client.patch(url, {"images": photos(6)}, format="json").status_code, 404)
+        self.assertEqual(ProductImage.objects.filter(product_id=pid).count(), 6)
+
+    def test_cart_and_wishlist_use_the_cover_photo(self):
+        product = self.variants[0].product
+        for i, url in enumerate(photos(3)):
+            ProductImage.objects.create(product=product, url=url, position=i, is_cover=i == 2)
+        self.login(self.customer)
+        self.client.post("/api/cart/", {"variant": self.variants[0].id, "quantity": 1})
+        self.assertEqual(self.client.get("/api/cart/").data[0]["image_url"], photos(3)[2])
+        self.client.put(f"/api/wishlist/{product.id}/")
+        self.assertEqual(self.client.get("/api/wishlist/").data[0]["image_url"], photos(3)[2])

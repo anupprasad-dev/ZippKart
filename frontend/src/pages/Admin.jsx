@@ -29,7 +29,7 @@ export function AdminDashboard() {
           {[["Customers", d.customers], ["Sellers", d.sellers], ["Products", d.products], ["Orders", d.orders],
             ["Delivered sales", money(d.delivered_sales)], ["Commission earned", money(d.commission_earned)],
             ["Sellers owe Zippkart", money(d.commission_due)], ["Zippkart owes sellers", money(d.payable_to_sellers)],
-            ["Cash with delivery partners", money(d.cash_with_partners)]].map(([label, value]) => (
+            ["Cash with delivery partners", money(d.cash_with_partners)], ["Need a delivery partner", d.waiting_for_partner]].map(([label, value]) => (
             <div key={label} className="card">
               <p className="text-sm text-slate-500">{label}</p>
               <p className="text-2xl font-extrabold">{value}</p>
@@ -123,18 +123,22 @@ export function AdminOrders() {
   const partners = (useLoad("/admin/delivery-partners/").data || []).filter((p) => p.is_active);
   const { error, run } = useAction(state.reload);
 
-  // admin can hand a confirmed or shipped order to a Zippkart delivery partner
-  const assign = (part) =>
-    ["confirmed", "shipped"].includes(part.status) && (
+  // every confirmed order needs a Zippkart delivery partner, until the partner takes the product
+  const assign = (part) => {
+    if (part.status !== "confirmed" || part.picked_up_at) {
+      return part.picked_up_at && <p className="text-sm text-slate-600">{part.delivery_partner_name} took the product.</p>;
+    }
+    return (
       <label className="flex flex-wrap items-center gap-2 text-sm">
         Delivery partner
         <select className="input w-auto" value={part.delivery_partner || ""} aria-label={`Delivery partner for order part ${part.id}`}
-          onChange={(e) => run(`/admin/orders/parts/${part.id}/assign/`, "POST", { partner: e.target.value || null })}>
-          <option value="">Seller delivers</option>
+          onChange={(e) => e.target.value && run(`/admin/orders/parts/${part.id}/assign/`, "POST", { partner: e.target.value })}>
+          <option value="" disabled>Choose partner</option>
           {partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
     );
+  };
 
   return (
     <Page title="All Orders" state={state}>

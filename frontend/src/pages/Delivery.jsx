@@ -11,18 +11,21 @@ export default function Delivery() {
   const [busy, setBusy] = useState(0);
   const d = summary.data;
 
-  const deliver = async (part) => {
-    if (!window.confirm(`Customer gave you ${money(part.subtotal)} in cash?`)) return;
+  const act = async (part, step, question) => {
+    if (!window.confirm(question)) return;
     setBusy(part.id);
     setError("");
     try {
-      await api(`/delivery/parts/${part.id}/deliver/`, { method: "POST" });
+      await api(`/delivery/parts/${part.id}/${step}/`, { method: "POST" });
     } catch (e) {
       setError(e.message);
     }
     setBusy(0);
     await Promise.all([state.reload(), summary.reload()]);
   };
+
+  const pickup = (p) => act(p, "pickup", `Did you take the product from ${p.shop_name}? The seller can ship it only after you confirm.`);
+  const deliver = (p) => act(p, "deliver", `Customer gave you ${money(p.subtotal)} in cash?`);
 
   const pick = (t) => { setTab(t); setPage(1); };
 
@@ -57,11 +60,10 @@ export default function Delivery() {
           <AddressText a={p.shipping_address} />
           <a className="text-sm font-semibold text-brand" href={`tel:${p.shipping_address.phone}`}>Call customer</a>
           <p className="text-lg font-bold">Collect cash: {money(p.subtotal)}</p>
-          {p.can_deliver ? (
-            <button className="btn" disabled={busy === p.id} onClick={() => deliver(p)}>Delivered, cash collected</button>
-          ) : (
-            p.status === "confirmed" && <p className="text-sm text-slate-500">Waiting for the seller to ship this order.</p>
-          )}
+          {p.can_pickup && <button className="btn" disabled={busy === p.id} onClick={() => pickup(p)}>I took the product from the seller</button>}
+          {p.status === "confirmed" && p.picked_up_at && <p className="text-sm text-slate-500">Product taken. Waiting for the seller to mark it shipped.</p>}
+          {p.can_deliver && <button className="btn" disabled={busy === p.id} onClick={() => deliver(p)}>Delivered, cash collected</button>}
+          {p.cash_collected_at && p.status === "shipped" && <p className="text-sm text-slate-500">Waiting for the seller to confirm the delivery.</p>}
         </article>
       ))}
       <Pager data={state.data} page={page} setPage={setPage} />

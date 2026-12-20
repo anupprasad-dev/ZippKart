@@ -1,4 +1,4 @@
-# Zippkart (Phase 6)
+# Zippkart (Phase 6 + photos/stock + delivery hand-over)
 
 Multi-seller ecommerce: React + Tailwind (frontend), Django REST + PostgreSQL (backend), Cloudinary (images), COD only.
 
@@ -75,11 +75,29 @@ npm run dev                          # http://localhost:5173
 
 ## Phase 6: delivery partners
 - Admin > **Delivery**: create a delivery partner (name, email, password). Partners sign in on the normal Login page and land on **My Deliveries**. Admin can block a partner. A partner cannot be created from the public register form.
-- Admin > **Orders**: once a seller has confirmed an order, pick a **Delivery partner** for it (or leave "Seller delivers"). The seller then marks it **shipped** when handing it over.
-- The partner sees only their own orders: pick-up shop, items, customer name, phone, address and the cash to collect. They press **Delivered, cash collected**. The seller can no longer mark a partner's order delivered.
+- Admin > **Orders**: once a seller has confirmed an order, pick a **Delivery partner** for it. Every order needs a partner. The admin dashboard shows how many orders still **need a delivery partner**.
+- The partner sees only their own orders: pick-up shop, items, customer name, phone, address and the cash to collect.
 - **Cash:** cash a partner collects stays "with partner" until admin records a **deposit** (Admin > Delivery). A deposit larger than the cash held is refused.
 - **Money between Zippkart and sellers:** when the seller delivers, they keep the cash and owe Zippkart the commission (as in Phase 5). When a partner delivers, Zippkart holds the cash and owes the seller the sale minus commission. Admin > **Commission** shows who owes whom and records either a payment received or a payout sent. Neither can be larger than what is owed.
-- If you already ran Phase 5, copy the new files over and run `python manage.py migrate`. Existing orders keep working as seller-delivered.
+- If you already ran Phase 5, copy the new files over and run `python manage.py migrate`.
+
+## Delivery hand-over (who confirms what)
+1. Seller **confirms** the order. 2. Admin **chooses a delivery partner**. (A partner can be chosen or changed only until the partner has taken the product.)
+3. Partner presses **I took the product from the seller**. Only now can the seller press **Mark shipped**.
+4. Partner delivers and presses **Delivered, cash collected**. Only now can the seller press **Mark delivered**. The 7 day return window starts from the partner's delivery time.
+- Until each confirmation happens, the seller sees a yellow note saying who they are waiting for, and the button is hidden. The API refuses the step too.
+- **No cancelling after pick-up:** once the partner has taken the product, neither the customer nor the seller can cancel the order. Returns still work after delivery.
+- If a seller forgets to press **Mark delivered**, the order stays "shipped" (the partner's cash is already counted). Sellers should close their orders.
+- Older orders that were already shipped or delivered by the seller keep working.
+
+## Product photos and low-stock note
+- **Photos:** every product needs at least **6 photos** (up to 10) to be visible in the shop. Sellers add many photos at once with **+ Add photos** (JPG, PNG or WEBP, up to 5 MB each) and can remove any of them.
+- **Cover:** on each photo the seller taps **Make cover** to choose the photo customers see first. The cover is used on product cards, the cart and the wishlist, and the product page opens on it. If no cover is chosen, the first photo is the cover.
+- A product with fewer than 6 photos can only be saved as a **draft** (untick "Visible in shop"). The seller's product list shows "Needs 6 photos (n/6)" on any product that is short.
+- Only photos uploaded through the Upload button are accepted. A link typed in by hand is refused.
+- **Product page:** a big photo with small thumbnails under it. Tap a thumbnail to see that photo.
+- **Low stock:** customers see **"Only N left"** only when the stock is **below 5** (1 to 4). At 5 or more nothing is shown. At 0 it says "Out of stock". This appears on product cards, the product page, the cart and the wishlist. To change the limit, edit `LOW_STOCK` in `frontend/src/components/ui.jsx`. Sellers always see the exact stock in their own product list.
+- **Upgrading from Phase 6:** copy the new files over and run `python manage.py migrate`. The one photo each old product already had becomes its cover automatically. Old products stay visible, but the seller must add photos up to 6 the next time they save them.
 
 ## Later phases (not built yet)
-Seller-made coupons, refunds for returned COD orders, notifications (email/SMS).
+Seller-made coupons, refunds for returned COD orders.
