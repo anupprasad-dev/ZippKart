@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { CashIcon, ReturnIcon, StarIcon } from "../components/icons.jsx";
+import { Wordmark } from "../components/Layout.jsx";
 import { ErrorText } from "../components/ui.jsx";
 
 const HOME = { customer: "/", seller: "/seller/products", admin: "/admin", delivery: "/delivery" };
@@ -24,6 +26,44 @@ function useSubmit(action) {
   return { error, busy, submit };
 }
 
+// Both forms share one frame: a brand panel on wide screens, the form on its own on a phone.
+function AuthFrame({ title, intro, children }) {
+  return (
+    <div className="grid min-h-screen lg:grid-cols-2">
+      <aside className="hidden flex-col justify-between bg-brand p-12 text-white lg:flex">
+        <Link to="/" className="text-white"><Wordmark size={38} /></Link>
+        <div className="space-y-6">
+          <p className="max-w-md font-display text-5xl font-extrabold leading-[1.05]">Buy from independent sellers. Pay at your door.</p>
+          <ul className="space-y-3 text-white/90">
+            <li className="flex items-center gap-3"><CashIcon className="text-accent" />Cash on delivery on every order</li>
+            <li className="flex items-center gap-3"><ReturnIcon className="text-accent" />7-day returns with a refund</li>
+            <li className="flex items-center gap-3"><StarIcon className="text-accent" />Reviews only from real buyers</li>
+          </ul>
+        </div>
+        <p className="text-sm text-white/60">© {new Date().getFullYear()} Zippkart</p>
+      </aside>
+      <main className="flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-sm space-y-6">
+          <Link to="/" className="inline-block lg:hidden"><Wordmark /></Link>
+          <div className="space-y-1">
+            <h1 className="text-3xl font-extrabold">{title}</h1>
+            <p className="text-slate-600">{intro}</p>
+          </div>
+          {children}
+          <Link to="/" className="inline-block text-sm font-semibold text-slate-500 hover:text-brand">Back to the shop</Link>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+const Field = ({ label, ...props }) => (
+  <label className="block space-y-1.5 text-sm font-semibold">
+    {label}
+    <input className="input font-normal" {...props} />
+  </label>
+);
+
 export function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -35,14 +75,15 @@ export function Login() {
     navigate(allowed ? from : HOME[user.role], { replace: true });
   });
   return (
-    <form onSubmit={submit} className="card mx-auto max-w-sm space-y-3">
-      <h1 className="text-xl font-bold">Login</h1>
-      <input className="input" name="email" type="email" placeholder="Email" required />
-      <input className="input" name="password" type="password" placeholder="Password" required />
-      <ErrorText>{error}</ErrorText>
-      <button className="btn w-full" disabled={busy}>Login</button>
-      <p className="text-center text-sm">New here? <Link className="font-semibold text-brand" to="/register">Create account</Link></p>
-    </form>
+    <AuthFrame title="Welcome back" intro="Log in to see your orders, cart and wishlist.">
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
+        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+        <ErrorText>{error}</ErrorText>
+        <button className="btn w-full py-3" disabled={busy}>Login</button>
+        <p className="text-center text-sm text-slate-600">New to Zippkart? <Link className="font-bold text-brand" to="/register">Create an account</Link></p>
+      </form>
+    </AuthFrame>
   );
 }
 
@@ -56,19 +97,23 @@ export function Register() {
     navigate(HOME[user.role], { replace: true });
   });
   return (
-    <form onSubmit={submit} className="card mx-auto max-w-sm space-y-3">
-      <h1 className="text-xl font-bold">Create account</h1>
-      <select className="input" name="role" value={role} onChange={(e) => setRole(e.target.value)}>
-        <option value="customer">I want to buy (Customer)</option>
-        <option value="seller">I want to sell (Seller)</option>
-      </select>
-      <input className="input" name="name" placeholder="Your name" required />
-      {role === "seller" && <input className="input" name="shop_name" placeholder="Shop name" required />}
-      <input className="input" name="email" type="email" placeholder="Email" required />
-      <input className="input" name="password" type="password" placeholder="Password (min 8 characters)" minLength={8} required />
-      <ErrorText>{error}</ErrorText>
-      <button className="btn w-full" disabled={busy}>Register</button>
-      <p className="text-center text-sm">Have an account? <Link className="font-semibold text-brand" to="/login">Login</Link></p>
-    </form>
+    <AuthFrame title="Create your account" intro={role === "seller" ? "Open your shop. An admin approves new sellers before products go live." : "Shop from independent sellers and pay in cash on delivery."}>
+      <form onSubmit={submit} className="space-y-4">
+        <input type="hidden" name="role" value={role} />
+        <div className="grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1" role="group" aria-label="Account type">
+          {[["customer", "I want to buy"], ["seller", "I want to sell"]].map(([value, text]) => (
+            <button key={value} type="button" aria-pressed={role === value} onClick={() => setRole(value)}
+              className={`rounded-full px-3 py-2 text-sm font-semibold ${role === value ? "bg-white text-brand shadow-sm" : "text-slate-600"}`}>{text}</button>
+          ))}
+        </div>
+        <Field label="Your name" name="name" autoComplete="name" required />
+        {role === "seller" && <Field label="Shop name" name="shop_name" required />}
+        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={8} placeholder="At least 8 characters" required />
+        <ErrorText>{error}</ErrorText>
+        <button className="btn w-full py-3" disabled={busy}>Create account</button>
+        <p className="text-center text-sm text-slate-600">Already have an account? <Link className="font-bold text-brand" to="/login">Login</Link></p>
+      </form>
+    </AuthFrame>
   );
 }

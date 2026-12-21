@@ -674,3 +674,84 @@ class FlowTests(APITestCase):
         shown = [p for p in self.client.get("/api/orders/").data["results"][0]["parts"] if p["id"] == part["id"]][0]
         self.assertEqual(shown["refund"]["status"], "paid")
         self.assertNotIn("note", shown["refund"])
+
+    # ---- seller coupons: valid only on that seller's products, and that seller carries the discount
+    def seller_coupon(self, i=0, **kw):
+        return self.coupon(seller=self.sellers[i], code=f"SHOP{i + 1}", **kw)
+
+    def test_seller_manages_only_own_coupons(self):
+        self.login(self.sellers[0])
+        body = {"code": "shop10", "kind": "percent", "value": "10", "max_discount": "50"}
+        res = self.client.post("/api/seller/coupons/", body)
+        self.assertEqual((res.status_code, res.data["code"], res.data["shop_name"]), (201, "SHOP10", "Shop 1"))
+        self.assertEqual(Coupon.objects.get(code="SHOP10").seller, self.sellers[0])
+        self.assertEqual(self.client.post("/api/seller/coupons/", body).status_code, 400)  # code already taken
+        self.coupon(code="ZIPP5")
+        self.assertEqual(self.client.post("/api/seller/coupons/", {**body, "code": "zipp5"}).status_code, 400)  # also not a Zippkart code
+        self.assertEqual(self.client.post("/api/seller/coupons/", {**body, "code": "BIG", "value": "150"}).status_code, 400)
+        self.assertEqual(self.client.get("/api/seller/coupons/").data["count"], 1)  # Zippkart's coupon is not listed
+        self.login(self.sellers[1])
+        self.assertEqual(self.client.get("/api/seller/coupons/").data["count"], 0)
+        cid = Coupon.objects.get(code="SHOP10").id
+        self.assertEqual(self.client.patch(f"/api/seller/coupons/{cid}/", {"is_active": False}).status_code, 404)
+        self.assertEqual(self.client.delete(f"/api/seller/coupons/{cid}/").status_code, 405)
+        self.login(self.customer)
+        self.assertEqual(self.client.get("/api/seller/coupons/").status_code, 403)
+        self.login(self.sellers[0])
+        self.assertEqual(self.client.patch(f"/api/seller/coupons/{cid}/", {"is_active": False}).status_code, 200)
+
+    def test_seller_coupon_discounts_only_that_sellers_items(self):
+        self.seller_coupon()  # 10% off, max 25
+        self.login(self.customer)
+        for v in self.variants:
+            self.client.post("/api/cart/", {"variant": v.id, "quantity": 2})  # Shop 1: 200, Shop 2: 400
+        res = self.client.post("/api/coupons/apply/", {"code": "shop1"})
+        self.assertEqual((res.data["discount"], res.data["total"], res.data["shop_name"]), (Decimal("20.00"), Decimal("580.00"), "Shop 1"))
+        order = self.place(self.customer, "SHOP1").data
+        self.assertEqual(order["total"], "580.00")
+        mine = SellerOrder.objects.get(seller=self.sellers[0])
+        other = SellerOrder.objects.get(seller=self.sellers[1])
+        self.assertEqual((mine.subtotal, mine.discount), (Decimal("180.00"), Decimal("20.00")))
+        self.assertEqual((other.subtotal, other.discount, other.commission), (Decimal("400.00"), Decimal("0.00"), Decimal("40.00")))
+        self.assertEqual(mine.commission, Decimal("18.00"))  # commission is on what the customer really paid
+
+    def test_seller_coupon_needs_that_sellers_product_in_cart(self):
+        self.seller_coupon(i=0)
+        self.login(self.customer)
+        self.customer.cart_items.all().delete()
+        self.client.post("/api/cart/", {"variant": self.variants[1].id, "quantity": 1})  # only Shop 2
+        res = self.client.post("/api/coupons/apply/", {"code": "SHOP1"})
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("Shop 1", res.data["detail"])
+        address = self.customer.addresses.create(full_name="C", phone="9876543210", line="a", city="b", state="c", pincode="751001")
+        self.assertEqual(self.client.post("/api/orders/", {"address": address.id, "coupon": "SHOP1"}).status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_seller_coupon_minimum_counts_only_that_sellers_items(self):
+        self.seller_coupon(min_order=300)  # Shop 1 items are worth 200, the whole cart 600
+        self.login(self.customer)
+        for v in self.variants:
+            self.client.post("/api/cart/", {"variant": v.id, "quantity": 2})
+        self.assertEqual(self.client.post("/api/coupons/apply/", {"code": "SHOP1"}).status_code, 400)
+
+    def test_seller_coupon_comes_back_when_that_sellers_part_is_cancelled(self):
+        self.seller_coupon(i=0, per_user_limit=1)
+        self.place(self.customer, "SHOP1")
+        self.assertEqual(CouponUse.objects.count(), 1)
+        other = SellerOrder.objects.get(seller=self.sellers[1])
+        mine = SellerOrder.objects.get(seller=self.sellers[0])
+        self.client.post(f"/api/orders/parts/{other.id}/cancel/")
+        self.assertEqual(CouponUse.objects.count(), 1)  # the other shop's part has nothing to do with the coupon
+        self.client.post(f"/api/orders/parts/{mine.id}/cancel/")
+        self.assertEqual(CouponUse.objects.count(), 0)
+
+    def test_admin_can_see_and_switch_off_seller_coupons(self):
+        self.seller_coupon()
+        admin = self.admin_user()
+        self.login(admin)
+        row = next(c for c in self.client.get("/api/admin/coupons/").data["results"] if c["code"] == "SHOP1")
+        self.assertEqual(row["shop_name"], "Shop 1")
+        self.assertEqual(self.client.patch(f"/api/admin/coupons/{row['id']}/", {"is_active": False}).status_code, 200)
+        self.login(self.customer)
+        self.client.post("/api/cart/", {"variant": self.variants[0].id, "quantity": 1})
+        self.assertEqual(self.client.post("/api/coupons/apply/", {"code": "SHOP1"}).status_code, 400)

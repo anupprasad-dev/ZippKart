@@ -19,7 +19,7 @@ from . import serializers as s
 from .models import Address, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer, IsDeliveryPartner
 from .services import (EARNED, assign_partner, commission_ledger, ledger_row, partner_cash, partner_deliver, partner_row,
-                       partner_pickup, record_cash_deposit, record_refund, record_commission_payment, change_status, customer_cancel, customer_return, evaluate_coupon, find_coupon,
+                       partner_pickup, record_cash_deposit, record_refund, record_commission_payment, change_status, customer_cancel, customer_return, coupon_base, evaluate_coupon, find_coupon,
                        has_bought, place_cod_order)
 
 PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_related("variants", "images")
@@ -92,13 +92,18 @@ class ApplyCouponView(APIView):
     throttle_scope = "coupon"  # stops people guessing codes
 
     def post(self, request):
-        items = CartItem.objects.filter(user=request.user).select_related("variant")
-        total = sum(i.variant.price * i.quantity for i in items)
+        items = CartItem.objects.filter(user=request.user).select_related("variant__product")
+        sums = {}
+        for i in items:
+            sid = i.variant.product.seller_id
+            sums[sid] = sums.get(sid, 0) + i.variant.price * i.quantity
+        total = sum(sums.values())
         if not total:
             raise ValidationError({"detail": "Your cart is empty."})
         coupon = find_coupon(request.data.get("code"))
-        discount = evaluate_coupon(request.user, coupon, total)
-        return Response({"code": coupon.code, "discount": discount, "total": total - discount})
+        discount = evaluate_coupon(request.user, coupon, coupon_base(coupon, sums))
+        return Response({"code": coupon.code, "discount": discount, "total": total - discount,
+                         "shop_name": coupon.seller.shop_name if coupon.seller_id else ""})
 
 
 class WishlistView(APIView):
@@ -377,8 +382,21 @@ class AdminProductViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(self.get_serializer(product).data)
 
 
+class SellerCouponViewSet(viewsets.ModelViewSet):
+    """A seller's own coupons. They work only on this seller's products, and the seller carries the discount."""
+    serializer_class = s.CouponSerializer
+    permission_classes = [IsApprovedSeller]
+    http_method_names = ["get", "post", "patch"]  # no delete: switch a coupon off instead, history stays
+
+    def get_queryset(self):
+        return Coupon.objects.filter(seller=self.request.user).select_related("seller").annotate(used_count=Count("uses")).order_by("-id")
+
+    def perform_create(self, serializer):
+        serializer.save(seller=self.request.user)
+
+
 class AdminCouponViewSet(viewsets.ModelViewSet):
-    queryset = Coupon.objects.annotate(used_count=Count("uses"))
+    queryset = Coupon.objects.select_related("seller").annotate(used_count=Count("uses")).order_by("-id")
     serializer_class = s.CouponSerializer
     permission_classes = [IsAdminRole]
     http_method_names = ["get", "post", "patch"]  # no delete: switch a coupon off instead, history stays

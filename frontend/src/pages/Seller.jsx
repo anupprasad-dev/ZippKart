@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import { AddressText, date, DiscountLine, Empty, ErrorText, Image, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
+import { CouponManager } from "./Coupons.jsx";
 
 const blank = { name: "", price: "", stock: "" };
 const MIN_PHOTOS = 6; // must match Product.MIN_IMAGES / MAX_IMAGES in the backend
@@ -227,6 +228,11 @@ export function SellerOrders() {
       <Pager data={state.data} page={page} setPage={setPage} />
     </Page>
   );
+}
+
+export function SellerCoupons() {
+  return <CouponManager base="/seller/coupons/" title="My coupons"
+    intro="A coupon you make works only on your own products. The discount comes from your price, so you earn (and pay commission on) the lower amount. Customers type the code at checkout." />;
 }
 
 export function SellerEarnings() {

@@ -265,11 +265,12 @@ class AdminReviewSerializer(ReviewSerializer):
 
 class CouponSerializer(serializers.ModelSerializer):
     used_count = serializers.SerializerMethodField()
+    shop_name = serializers.CharField(source="seller.shop_name", read_only=True, default="")  # empty = Zippkart coupon
 
     class Meta:
         model = Coupon
         fields = ["id", "code", "kind", "value", "max_discount", "min_order", "usage_limit",
-                  "per_user_limit", "starts_at", "expires_at", "is_active", "used_count"]
+                  "per_user_limit", "starts_at", "expires_at", "is_active", "used_count", "shop_name"]
 
     def get_used_count(self, coupon):
         return getattr(coupon, "used_count", None) if hasattr(coupon, "used_count") else coupon.uses.count()

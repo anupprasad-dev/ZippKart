@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { AddressText, ErrorText, money, Page, useLoad } from "../components/ui.jsx";
+import { AddressText, Empty, ErrorText, money, Page, useLoad } from "../components/ui.jsx";
 
 const FIELDS = [["full_name", "Full name"], ["phone", "Mobile number"], ["line", "House no, street, area"],
                 ["city", "City"], ["state", "State"], ["pincode", "Pincode"]];
@@ -60,15 +60,16 @@ export default function Checkout() {
     }
   };
 
-  if (cart.data?.length === 0) return <p className="card text-center">Your cart is empty. <Link to="/" className="text-brand">Shop now</Link></p>;
+  if (cart.data?.length === 0) return <Empty>Your cart is empty. <Link to="/" className="font-bold text-brand">Find something to buy</Link></Empty>;
 
   return (
     <Page title="Checkout" state={addresses}>
-      <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-3">
+          <h2 className="text-xl font-bold">Delivery address</h2>
           {list.map((a) => (
-            <label key={a.id} className="card flex cursor-pointer gap-3">
-              <input type="radio" name="address" checked={selected === a.id} onChange={() => setChosen(a.id)} />
+            <label key={a.id} className={`card flex cursor-pointer gap-3 ${selected === a.id ? "border-brand bg-brand-soft/50" : ""}`}>
+              <input type="radio" name="address" className="mt-1 accent-brand" checked={selected === a.id} onChange={() => setChosen(a.id)} />
               <AddressText a={a} />
             </label>
           ))}
@@ -84,10 +85,11 @@ export default function Checkout() {
             <button className="btn-light" onClick={() => setShowForm(true)}>+ Add new address</button>
           )}
         </div>
-        <aside className="card h-fit space-y-3">
+        <aside className="card space-y-3 lg:sticky lg:top-36">
+          <h2 className="text-xl font-bold">Order summary</h2>
           {coupon ? (
-            <div className="space-y-1 rounded-lg bg-green-50 p-3 text-sm">
-              <p className="font-semibold text-green-800">Coupon {coupon.code} applied</p>
+            <div className="space-y-1 rounded-xl border border-green-200 bg-green-50 p-3 text-sm">
+              <p className="font-semibold text-green-800">Coupon {coupon.code} applied{coupon.shop_name && ` (only on ${coupon.shop_name} products)`}</p>
               <p className="text-green-800">You save {money(coupon.discount)}</p>
               <button className="text-red-600" onClick={() => setCoupon(null)}>Remove</button>
             </div>
@@ -100,10 +102,10 @@ export default function Checkout() {
           {couponError && <p role="alert" className="text-sm text-red-700">{couponError}</p>}
           <div className="flex justify-between"><span>Items</span><span>{money(total)}</span></div>
           {coupon && <div className="flex justify-between text-green-700"><span>Discount</span><span>− {money(coupon.discount)}</span></div>}
-          <div className="flex justify-between border-t pt-2 text-lg font-bold"><span>To pay</span><span>{money(coupon ? coupon.total : total)}</span></div>
-          <p className="text-sm">Payment method: <b>Cash on Delivery</b></p>
+          <div className="flex justify-between border-t border-slate-200 pt-3 font-display text-xl font-extrabold"><span>To pay</span><span>{money(coupon ? coupon.total : total)}</span></div>
+          <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">Payment method: <b>Cash on Delivery</b></p>
           <ErrorText>{error}</ErrorText>
-          <button className="btn w-full" disabled={!selected || !cart.data?.length || busy} onClick={order}>Place order</button>
+          <button className="btn-accent w-full py-3 text-base" disabled={!selected || !cart.data?.length || busy} onClick={order}>Place order</button>
         </aside>
       </div>
     </Page>

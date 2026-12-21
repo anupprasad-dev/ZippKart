@@ -40,8 +40,28 @@ def evaluate_coupon(user, coupon, total):
     return max(min(discount, total - 1), Decimal("0"))  # customer always pays at least Rs 1
 
 
+def coupon_base(coupon, sums):
+    """What the coupon applies to. sums = {seller_id: value of that seller's items in the cart}.
+    A Zippkart coupon applies to the whole cart, a seller's coupon only to that seller's items."""
+    if coupon is None or not coupon.is_active:
+        raise ValidationError({"detail": "This coupon code is not valid."})
+    if coupon.seller_id is None:
+        return sum(sums.values())
+    if coupon.seller_id not in sums:
+        raise ValidationError({"detail": f"This coupon works only on products from {coupon.seller.shop_name}."})
+    return sums[coupon.seller_id]
+
+
+def coupon_shares(coupon, discount, seller_ids, sums):
+    """How the discount is split between the sellers in the order, in seller_ids order."""
+    if coupon.seller_id is not None:  # the seller who made the coupon carries all of it
+        return [discount if sid == coupon.seller_id else Decimal("0") for sid in seller_ids]
+    return split_discount(discount, sums)
+
+
 def find_coupon(code, lock=False):
-    qs = Coupon.objects.select_for_update() if lock else Coupon.objects
+    qs = Coupon.objects.select_for_update(of=("self",)) if lock else Coupon.objects
+    qs = qs.select_related("seller")
     return qs.filter(code=(code or "").strip().upper()).first()
 
 
@@ -193,8 +213,11 @@ def partner_deliver(partner, part_id):
     return part
 
 
-def release_coupon_if_all_cancelled(order):
-    if not order.parts.exclude(status="cancelled").exists():
+def release_coupon_if_all_cancelled(order, part=None):
+    """Give the coupon use back when the order is cancelled. A seller's coupon also comes back when that
+    seller's own part is cancelled, because the coupon only ever covered that part."""
+    own = part is not None and order.coupon_id and order.coupon.seller_id == part.seller_id
+    if own or not order.parts.exclude(status="cancelled").exists():
         CouponUse.objects.filter(order=order).delete()
 
 
@@ -229,10 +252,11 @@ def place_cod_order(user, address_id, coupon_code=""):
         by_seller.setdefault(seller, []).append((v, item.quantity))
         total += v.price * item.quantity
 
+    seller_sums = [sum(v.price * q for v, q in rows) for rows in by_seller.values()]
     coupon, discount = None, Decimal("0")
     if (coupon_code or "").strip():
         coupon = find_coupon(coupon_code, lock=True)  # lock so two buyers cannot pass the usage limit together
-        discount = evaluate_coupon(user, coupon, total)
+        discount = evaluate_coupon(user, coupon, coupon_base(coupon, {s.id: sm for s, sm in zip(by_seller, seller_sums)}))
 
     snapshot = {f: getattr(address, f) for f in ["full_name", "phone", "line", "city", "state", "pincode"]}
     order = Order.objects.create(customer=user, shipping_address=snapshot, total=total - discount, discount=discount,
@@ -240,8 +264,8 @@ def place_cod_order(user, address_id, coupon_code=""):
     if coupon:
         CouponUse.objects.create(coupon=coupon, user=user, order=order)
     sellers = list(by_seller.items())
-    sums = [sum(v.price * q for v, q in rows) for _, rows in sellers]
-    shares = split_discount(discount, sums) if discount else [Decimal("0")] * len(sellers)
+    sums = seller_sums
+    shares = coupon_shares(coupon, discount, [s.id for s, _ in sellers], sums) if discount else [Decimal("0")] * len(sellers)
     for (seller, rows), part_sum, share in zip(sellers, sums, shares):
         part = SellerOrder.objects.create(order=order, seller=seller, subtotal=part_sum - share, discount=share,
                                            commission=commission_for(rows, part_sum, share))
@@ -313,7 +337,7 @@ def change_status(part_id, new_status):
     part.status = new_status
     part.save()
     if new_status == "cancelled":
-        release_coupon_if_all_cancelled(part.order)
+        release_coupon_if_all_cancelled(part.order, part)
     return part
 
 
@@ -335,7 +359,7 @@ def customer_cancel(user, part_id):
     _restock(part)
     part.status = "cancelled"
     part.save(update_fields=["status"])
-    release_coupon_if_all_cancelled(part.order)
+    release_coupon_if_all_cancelled(part.order, part)
     return part
 
 

@@ -13,6 +13,7 @@ router.register("seller/orders", views.SellerOrderViewSet, basename="seller-orde
 router.register("admin/users", views.AdminUserViewSet, basename="admin-user")
 router.register("admin/categories", views.AdminCategoryViewSet, basename="admin-category")
 router.register("admin/products", views.AdminProductViewSet, basename="admin-product")
+router.register("seller/coupons", views.SellerCouponViewSet, basename="seller-coupon")
 router.register("admin/coupons", views.AdminCouponViewSet, basename="admin-coupon")
 router.register("admin/commission/payments", views.AdminCommissionPaymentViewSet, basename="admin-commission-payment")
 router.register("admin/delivery-partners", views.AdminDeliveryPartnerViewSet, basename="admin-delivery-partner")

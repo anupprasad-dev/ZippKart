@@ -25,17 +25,17 @@ export default function Cart() {
     <Page title="My Cart" state={state}>
       <ErrorText>{error}</ErrorText>
       {items.length === 0 ? (
-        <Empty>Your cart is empty. <Link to="/" className="font-semibold text-brand">Shop now</Link></Empty>
+        <Empty>Your cart is empty. <Link to="/" className="font-bold text-brand">Find something to buy</Link></Empty>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+        <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
           <div className="space-y-3">
             {items.map((i) => (
               <div key={i.id} className="card flex gap-3">
-                <Image src={i.image_url} alt={i.product_name} className="size-20 rounded-lg" />
+                <Image src={i.image_url} alt={i.product_name} className="size-24 shrink-0 rounded-xl bg-slate-50 p-1" />
                 <div className="flex-1 space-y-1">
-                  <Link to={`/product/${i.product_id}`} className="font-semibold">{i.product_name}</Link>
+                  <Link to={`/product/${i.product_id}`} className="font-display text-lg font-bold leading-tight hover:text-brand">{i.product_name}</Link>
                   <p className="text-sm text-slate-500">{i.variant_name}</p>
-                  <p className="font-bold">{money(i.price)}</p>
+                  <p className="font-display text-lg font-extrabold">{money(i.price)}</p>
                   <StockNote stock={i.stock} />
                   <div className="flex flex-wrap items-center gap-2">
                     <button className="btn-light" aria-label="Decrease" disabled={i.quantity <= 1} onClick={() => change(i, "PATCH", { quantity: i.quantity - 1 })}>−</button>
@@ -47,9 +47,12 @@ export default function Cart() {
               </div>
             ))}
           </div>
-          <aside className="card h-fit space-y-3">
-            <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{money(total)}</span></div>
-            <Link to="/checkout" className="btn w-full">Checkout</Link>
+          <aside className="card space-y-4 lg:sticky lg:top-36">
+            <h2 className="text-xl font-bold">Order summary</h2>
+            <div className="flex justify-between text-slate-600"><span>{items.reduce((n, i) => n + i.quantity, 0) === 1 ? "1 item" : `${items.reduce((n, i) => n + i.quantity, 0)} items`}</span><span>{money(total)}</span></div>
+            <div className="flex justify-between border-t border-slate-200 pt-3 font-display text-xl font-extrabold"><span>Total</span><span>{money(total)}</span></div>
+            <p className="text-sm text-slate-500">Pay in cash when your order arrives. Coupons are added at checkout.</p>
+            <Link to="/checkout" className="btn-accent w-full py-3 text-base">Go to checkout</Link>
           </aside>
         </div>
       )}

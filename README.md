@@ -1,4 +1,4 @@
-# Zippkart (Phase 6 + photos/stock + delivery hand-over + COD refunds)
+# Zippkart
 
 Multi-seller ecommerce: React + Tailwind (frontend), Django REST + PostgreSQL (backend), Cloudinary (images), COD only.
 
@@ -106,5 +106,20 @@ npm run dev                          # http://localhost:5173
 - Returned orders are never part of the seller's sales or commission, so sellers are not paid for them. Cash a partner already collected stays in the partner cash record.
 - **Upgrading:** copy the files over and run `python manage.py migrate`. Returns accepted earlier get a pending refund automatically.
 
-## Later phases (not built yet)
-Seller-made coupons.
+## Seller coupons
+- Seller > **Coupons**: a seller makes coupons (percent or flat, max discount, minimum order, total uses, uses per customer, expiry). Same form as the admin's. The code is saved in capitals and must be new: it cannot match any other seller's or Zippkart's code. Coupons cannot be deleted, only turned off.
+- A seller's coupon works **only on that seller's products** in the cart. Other shops' items in the same cart pay full price. The minimum order counts only that seller's items. If the cart has none of that seller's products, the customer sees "This coupon works only on products from <shop>".
+- **The seller carries the whole discount**: their part of the order is lower by the discount, and Zippkart's commission is charged on what the customer really paid for that part. Other sellers in the order are not affected.
+- If the customer cancels that seller's part, the coupon use is given back (the customer can use it again). Cancelling another shop's part does not.
+- Admin > **Coupons** shows every coupon with a label (Zippkart or the shop name) and can turn any of them off. Zippkart's own coupons still work on the whole cart and are shared between sellers as before.
+- **Upgrading:** copy the files over and run `python manage.py migrate` (migration `0010`). Old coupons stay Zippkart coupons.
+
+## Design
+- **Look:** Zipp violet with a marigold price tag. Headlines use *Bricolage Grotesque*, text uses *Figtree* (both installed with npm, no internet font link needed). Colours and greys are set once in `frontend/src/index.css`, so one edit changes the whole site.
+- **Shop** (customers and visitors): white header with search, wishlist, orders and cart, a category row, a hero made from the newest products, product cards with the price on a marigold tag, a clean product page, and a footer.
+- **Dashboards** (seller, admin, delivery partner): a left menu on a computer, a scrolling tab row on a phone. The admin dashboard groups numbers into To do, Money and Marketplace, and the To do tiles link to the page where the work is.
+- Login and Register share one split-screen page. After logout from a dashboard you land on the Login page.
+- **Upgrading:** run `npm install` in `frontend` once (two new font packages).
+
+## Later phases
+All planned features are built. Deployment is the last step.

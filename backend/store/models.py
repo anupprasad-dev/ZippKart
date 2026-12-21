@@ -97,6 +97,8 @@ class Coupon(models.Model):
         PERCENT = "percent"
         FLAT = "flat"
 
+    # empty = a Zippkart coupon for the whole cart; set = a seller's coupon, valid only on that seller's products
+    seller = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE, related_name="coupons")
     code = models.CharField(max_length=20, unique=True)  # always stored in capitals
     kind = models.CharField(max_length=10, choices=Kind.choices)
     value = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(1)])
