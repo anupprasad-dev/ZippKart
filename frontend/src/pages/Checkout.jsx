@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { AddressText, Empty, ErrorText, money, Page, useLoad } from "../components/ui.jsx";
+import { Steps } from "../components/Steps.jsx";
+import { AddressText, Empty, ErrorText, Image, money, Page, useLoad } from "../components/ui.jsx";
 
 const FIELDS = [["full_name", "Full name"], ["phone", "Mobile number"], ["line", "House no, street, area"],
                 ["city", "City"], ["state", "State"], ["pincode", "Pincode"]];
@@ -86,6 +87,7 @@ export default function Checkout() {
     <Page title="Checkout" state={addresses}>
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-3">
+          <Steps current={1} />
           <h2 className="text-xl font-bold">Delivery address</h2>
           {list.map((a) => (
             <div key={a.id} className={`card flex flex-wrap items-start gap-3 ${selected === a.id ? "border-brand bg-brand-soft/50" : ""}`}>
@@ -118,6 +120,15 @@ export default function Checkout() {
         </div>
         <aside className="card space-y-3 lg:sticky lg:top-36">
           <h2 className="text-xl font-bold">Order summary</h2>
+          <ul className="max-h-48 space-y-2 overflow-y-auto border-b border-slate-200 pb-3 text-sm">
+            {cart.data?.map((i) => (
+              <li key={i.id} className="flex items-center gap-2.5">
+                <Image src={i.image_url} alt="" className="size-10 shrink-0 rounded-lg bg-slate-50" />
+                <span className="min-w-0 flex-1"><span className="line-clamp-1 font-semibold">{i.product_name}</span><span className="text-slate-500">{i.variant_name} × {i.quantity}</span></span>
+                <span className="font-semibold">{money(i.price * i.quantity)}</span>
+              </li>
+            ))}
+          </ul>
           {coupon ? (
             <div className="space-y-1 rounded-xl border border-green-200 bg-green-50 p-3 text-sm">
               <p className="font-semibold text-green-800">Coupon {coupon.code} applied{coupon.shop_name && ` (only on ${coupon.shop_name} products)`}</p>
@@ -136,6 +147,7 @@ export default function Checkout() {
           <div className="flex justify-between border-t border-slate-200 pt-3 font-display text-xl font-extrabold"><span>To pay</span><span>{money(coupon ? coupon.total : total)}</span></div>
           <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">Payment method: <b>Cash on Delivery</b></p>
           <ErrorText>{error}</ErrorText>
+          <p className="text-center text-xs text-slate-500">You pay nothing now. Return within 7 days of delivery.</p>
           <button className="btn-accent w-full py-3 text-base" disabled={!selected || !cart.data?.length || busy} onClick={order}>Place order</button>
         </aside>
       </div>

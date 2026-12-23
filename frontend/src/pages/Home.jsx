@@ -52,6 +52,9 @@ function Hero({ products }) {
 }
 
 // Big category tiles chosen by the admin ("Show on home page" on the Categories page).
+// Full class names on purpose: Tailwind only keeps classes it can find as whole words.
+const TILE = ["bg-brand-soft text-brand", "bg-amber-100 text-amber-900", "bg-emerald-100 text-emerald-900", "bg-rose-100 text-rose-900"];
+
 function FeaturedCategories({ categories }) {
   const featured = categories.filter((c) => c.is_featured);
   if (!featured.length) return null;
@@ -59,11 +62,11 @@ function FeaturedCategories({ categories }) {
     <section aria-label="Shop by category" className="space-y-3">
       <h2 className="text-xl font-bold sm:text-2xl">Shop by category</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {featured.map((c) => (
+        {featured.map((c, i) => (
           <Link key={c.id} to={`/?category=${c.id}`}
-            className="group flex min-h-24 items-end justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-4 font-display text-lg font-extrabold leading-tight hover:border-brand hover:bg-brand-soft">
-            <span>{c.name}</span>
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-ink">›</span>
+            className={`group flex min-h-28 flex-col justify-between rounded-2xl p-4 font-display text-lg font-extrabold leading-tight transition-transform hover:-translate-y-0.5 ${TILE[i % TILE.length]}`}>
+            <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-white/70 text-xl">{c.name[0]}</span>
+            <span className="flex items-end justify-between gap-2"><span>{c.name}</span><span aria-hidden="true">›</span></span>
           </Link>
         ))}
       </div>

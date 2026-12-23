@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { Steps } from "../components/Steps.jsx";
 import { Empty, ErrorText, Image, money, Page, StockNote, useLoad } from "../components/ui.jsx";
 
 export default function Cart() {
@@ -29,13 +30,14 @@ export default function Cart() {
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
           <div className="space-y-3">
+            <Steps current={0} />
             {items.map((i) => (
               <div key={i.id} className="card flex gap-3">
                 <Image src={i.image_url} alt={i.product_name} className="size-24 shrink-0 rounded-xl bg-slate-50 p-1" />
                 <div className="flex-1 space-y-1">
                   <Link to={`/product/${i.product_id}`} className="font-display text-lg font-bold leading-tight hover:text-brand">{i.product_name}</Link>
                   <p className="text-sm text-slate-500">{i.variant_name}</p>
-                  <p className="font-display text-lg font-extrabold">{money(i.price)}</p>
+                  <p className="font-display text-lg font-extrabold">{money(i.price)}{i.quantity > 1 && <span className="ml-2 text-sm font-semibold text-slate-500">× {i.quantity} = {money(i.price * i.quantity)}</span>}</p>
                   <StockNote stock={i.stock} />
                   <div className="flex flex-wrap items-center gap-2">
                     <button className="btn-light" aria-label="Decrease" disabled={i.quantity <= 1} onClick={() => change(i, "PATCH", { quantity: i.quantity - 1 })}>−</button>
@@ -46,6 +48,7 @@ export default function Cart() {
                 </div>
               </div>
             ))}
+            <Link to="/" className="inline-block text-sm font-bold text-brand hover:underline">← Continue shopping</Link>
           </div>
           <aside className="card space-y-4 lg:sticky lg:top-36">
             <h2 className="text-xl font-bold">Order summary</h2>

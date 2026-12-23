@@ -141,5 +141,11 @@ npm run dev                          # http://localhost:5173
 ## Production safety
 See `DEPLOY.md` for the full guide. In short: with `DEBUG=False` the backend refuses weak secrets or open hosts, forces https, sets secure cookies and HSTS, limits CORS to your frontend, rate-limits requests, serves `/api/health/`, and uses gunicorn and whitenoise (`Procfile`). Optional Sentry through `SENTRY_DSN`. Env examples: `backend/.env.example`, `frontend/.env.example`.
 
+## UI polish round 2
+- Product page: "More from this shop" and "You may also like" rows, sticky Add to cart bar on phones, "View cart" link after adding.
+- Cart and checkout: step indicator, line totals, continue shopping, items listed in the order summary.
+- Seller products: Live / Hidden / Not live (needs photos) badge and clear stock warnings.
+- Home: coloured featured-category tiles.
+
 ## Later phases
 All planned features are built. Deployment is the last step.

@@ -5,7 +5,7 @@ import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { useCallback, useEffect } from "react";
 import { CashIcon, ReturnIcon, TruckIcon } from "../components/icons.jsx";
-import { date, ErrorText, Heart, Image, money, Page, Pager, Stars, StockNote, useLoad } from "../components/ui.jsx";
+import { date, ErrorText, Heart, Image, money, Page, Pager, ProductCard, Stars, StockNote, useLoad } from "../components/ui.jsx";
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -40,7 +40,7 @@ export default function ProductPage() {
   return (
     <Page title="" state={state}>
       {p && (
-        <div className="grid gap-8 md:grid-cols-[1.05fr_1fr]">
+        <div className="grid gap-8 pb-16 md:grid-cols-[1.05fr_1fr] md:pb-0">
           <Gallery key={p.id} images={p.images} name={p.name} />
           <div className="min-w-0 space-y-4">
             <p className="text-sm text-slate-500"><Link to={`/?category=${p.category}`} className="font-semibold hover:text-brand">{p.category_name}</Link>
@@ -69,7 +69,7 @@ export default function ProductPage() {
               </div>
             )}
             <ErrorText>{error}</ErrorText>
-            {message && <p className="text-sm font-medium text-green-700">{message}</p>}
+            {message && <p role="status" className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-800">{message} <Link to="/cart" className="font-bold text-brand underline">View cart</Link></p>}
             <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white text-sm">
               <li className="flex items-center gap-3 px-4 py-3"><CashIcon className="text-brand" />Cash on Delivery available.</li>
               <li className="flex items-center gap-3 px-4 py-3"><TruckIcon className="text-brand" />Delivered to your door by a Zippkart partner.</li>
@@ -85,6 +85,19 @@ export default function ProductPage() {
         </div>
       )}
       {p && <Reviews productId={p.id} onSaved={state.reload} />}
+      {p && <ProductRow key={`s${p.id}`} title={`More from ${p.shop_name}`} url={`/products/?seller=${p.seller_id}`} skip={p.id} more={`/shop/${p.seller_id}`} />}
+      {p && <ProductRow key={`c${p.id}`} title="You may also like" url={`/products/?category=${p.category}`} skip={p.id} more={`/?category=${p.category}`} />}
+      {p && variant && (!user || user.role === "customer") && <div aria-hidden="true" className="h-16 md:hidden" />}
+      {p && variant && (!user || user.role === "customer") && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-xl font-extrabold leading-none">{money(variant.price)}</p>
+            <StockNote stock={variant.stock} className="text-xs" />
+          </div>
+          <button className="btn px-5" disabled={busy || !variant.stock} onClick={() => add(false)}>Add to cart</button>
+          <button className="btn-accent px-5" disabled={busy || !variant.stock} onClick={() => add(true)}>Buy now</button>
+        </div>
+      )}
     </Page>
   );
 }
@@ -172,6 +185,28 @@ function Reviews({ productId, onSaved }) {
         </div>
       ))}
       <Pager data={list.data} page={page} setPage={setPage} />
+    </section>
+  );
+}
+
+// A short row of other products. Hidden when there is nothing else to show.
+function ProductRow({ title, url, skip, more }) {
+  const { user, wishlist, toggleWishlist } = useAuth();
+  const navigate = useNavigate();
+  const list = useLoad(url).data?.results.filter((x) => x.id !== skip).slice(0, 4) || [];
+  if (!list.length) return null;
+  return (
+    <section className="mt-12 space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="text-2xl font-bold">{title}</h2>
+        <Link to={more} className="text-sm font-bold text-brand hover:underline">See all</Link>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+        {list.map((x) => (
+          <ProductCard key={x.id} p={x}
+            heart={(!user || user.role === "customer") && <Heart on={wishlist.includes(x.id)} onClick={async () => (await toggleWishlist(x.id)) || navigate("/login")} />} />
+        ))}
+      </div>
     </section>
   );
 }

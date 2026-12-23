@@ -164,9 +164,20 @@ export function SellerProducts() {
         <div key={p.id} className="card flex items-center gap-3">
           <Image src={p.image_url} alt={p.name} className="size-16 rounded-lg" />
           <div className="flex-1">
-            <p className="font-semibold">{p.name} {!p.is_active && <span className="text-xs text-red-600">(hidden)</span>}</p>
-            <p className="text-sm text-slate-500">{p.variants.map((v) => `${v.name}: ${money(v.price)} (${v.stock})`).join(" · ")}</p>
-            {p.images.length < MIN_PHOTOS && <p className="text-xs font-semibold text-amber-700">Needs {MIN_PHOTOS} photos ({p.images.length}/{MIN_PHOTOS}). Edit to add more.</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-semibold">{p.name}</p>
+              {!p.is_active ? <span className="chip bg-slate-200 text-slate-700">Hidden by you</span>
+                : p.images.length < MIN_PHOTOS ? <span className="chip bg-amber-100 text-amber-800">Not live: needs {MIN_PHOTOS} photos ({p.images.length}/{MIN_PHOTOS})</span>
+                : <span className="chip bg-green-100 text-green-800">Live</span>}
+            </div>
+            <p className="text-sm text-slate-500">{p.variants.map((v) => `${v.name}: ${money(v.price)}`).join(" · ")}</p>
+            <p className="text-sm">
+              {p.variants.map((v) => (
+                <span key={v.id} className={`mr-3 ${v.stock === 0 ? "font-semibold text-red-700" : v.stock < 5 ? "font-semibold text-amber-700" : "text-slate-500"}`}>
+                  {v.name}: {v.stock === 0 ? "out of stock" : v.stock < 5 ? `only ${v.stock} left` : `${v.stock} in stock`}
+                </span>
+              ))}
+            </p>
           </div>
           <button className="btn-light" onClick={() => setEditing(p)}>Edit</button>
         </div>
