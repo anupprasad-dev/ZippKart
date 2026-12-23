@@ -21,9 +21,13 @@ router.register("admin/delivery/deposits", views.AdminCashDepositViewSet, basena
 router.register("admin/refunds", views.AdminRefundViewSet, basename="admin-refund")
 router.register("delivery/parts", views.DeliveryPartViewSet, basename="delivery-part")
 router.register("admin/reviews", views.AdminReviewViewSet, basename="admin-review")
+router.register("admin/banners", views.AdminBannerViewSet, basename="admin-banner")
 router.register("admin/orders", views.AdminOrderViewSet, basename="admin-order")
 
 urlpatterns = [
+    path("banner/", views.BannerView.as_view()),
+    path("shops/<int:pk>/", views.ShopView.as_view()),
+    path("seller/profile/", views.SellerProfileView.as_view()),
     path("categories/", views.CategoryList.as_view()),
     path("delivery/summary/", views.DeliverySummary.as_view()),
     path("admin/delivery/", views.AdminDelivery.as_view()),

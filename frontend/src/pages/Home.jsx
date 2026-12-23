@@ -1,7 +1,10 @@
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { CashIcon, ReturnIcon, StarIcon } from "../components/icons.jsx";
-import { Empty, Heart, Image, Page, Pager, priceFrom, ProductCard, useLoad } from "../components/ui.jsx";
+import { Filters, activeFilters } from "../components/Filters.jsx";
+import { Empty, GridSkeleton, Heart, Image, Page, Pager, priceFrom, ProductCard, useLoad } from "../components/ui.jsx";
+import { SearchIcon } from "../components/icons.jsx";
+import { useTitle } from "../lib/site.js";
 
 const PERKS = [
   [CashIcon, "Cash on delivery", "Pay when it reaches you"],
@@ -48,6 +51,26 @@ function Hero({ products }) {
   );
 }
 
+// Big category tiles chosen by the admin ("Show on home page" on the Categories page).
+function FeaturedCategories({ categories }) {
+  const featured = categories.filter((c) => c.is_featured);
+  if (!featured.length) return null;
+  return (
+    <section aria-label="Shop by category" className="space-y-3">
+      <h2 className="text-xl font-bold sm:text-2xl">Shop by category</h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {featured.map((c) => (
+          <Link key={c.id} to={`/?category=${c.id}`}
+            className="group flex min-h-24 items-end justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-4 font-display text-lg font-extrabold leading-tight hover:border-brand hover:bg-brand-soft">
+            <span>{c.name}</span>
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-ink">›</span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function Home() {
   const [params, setParams] = useSearchParams();
   const { user, wishlist, toggleWishlist } = useAuth();
@@ -55,22 +78,34 @@ export default function Home() {
   const page = Number(params.get("page") || 1);
   const categories = useLoad("/categories/").data || [];
   const state = useLoad(`/products/?${params}`);
-  const update = (key, value) => {
+  // update("sort", "price") or update({ min_price: "100", max_price: "" }); an empty value removes the key
+  const update = (keyOrMap, value) => {
+    const changes = typeof keyOrMap === "string" ? { [keyOrMap]: value } : keyOrMap;
     const next = new URLSearchParams(params);
-    value ? next.set(key, value) : next.delete(key);
-    if (key !== "page") next.delete("page");
+    for (const [key, v] of Object.entries(changes)) v ? next.set(key, v) : next.delete(key);
+    if (!("page" in changes)) next.delete("page");
+    setParams(next);
+  };
+  const clearFilters = () => {
+    const next = new URLSearchParams(params);
+    ["min_price", "max_price", "min_rating", "in_stock", "page"].forEach((k) => next.delete(k));
     setParams(next);
   };
   const selected = params.get("category") || "";
-  const browsing = params.get("search") || selected || params.get("sort") || page > 1;
+  const filtered = activeFilters(params) > 0;
+  const browsing = params.get("search") || selected || params.get("sort") || page > 1 || filtered;
   const categoryName = categories.find((c) => String(c.id) === selected)?.name;
+  useTitle(categoryName || (params.get("search") ? `Search: ${params.get("search")}` : ""));
   const title = params.get("search") ? `Results for "${params.get("search")}"` : categoryName || "Latest products";
 
   return (
     <div className="space-y-8">
       {!browsing && state.data && <Hero products={state.data.results} />}
-      <div id="products" className="scroll-mt-32 space-y-4">
-        <Page title={title} state={state}
+      {!browsing && <FeaturedCategories categories={categories} />}
+      <div id="products" className="grid scroll-mt-32 items-start gap-6 lg:grid-cols-[14.5rem_1fr]">
+        <Filters params={params} update={update} clear={clearFilters} />
+        <div className="min-w-0">
+        <Page title={title} state={state} skeleton={<GridSkeleton />}
           actions={
             <select className="input w-auto" value={params.get("sort") || ""} onChange={(e) => update("sort", e.target.value)} aria-label="Sort">
               <option value="">Newest first</option>
@@ -79,8 +114,12 @@ export default function Home() {
               <option value="rating">Top rated</option>
             </select>
           }>
-          {state.data?.results.length === 0 && <Empty>No products found. Try another word or pick a different category.</Empty>}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {state.data?.results.length === 0 && (
+            <Empty icon={SearchIcon} action={(filtered || params.get("search") || selected) && <button className="btn-light" onClick={() => setParams({})}>Clear search and filters</button>}>
+              No products match. Try another word, a wider price range or a different category.
+            </Empty>
+          )}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
             {state.data?.results.map((p) => (
               <ProductCard key={p.id} p={p}
                 heart={(!user || user.role === "customer") && <Heart on={wishlist.includes(p.id)} onClick={async () => (await toggleWishlist(p.id)) || navigate("/login")} />} />
@@ -88,6 +127,7 @@ export default function Home() {
           </div>
           <Pager data={state.data} page={page} setPage={(n) => update("page", String(n))} />
         </Page>
+        </div>
       </div>
     </div>
   );

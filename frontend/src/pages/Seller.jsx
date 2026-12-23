@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api.js";
+import { useAuth } from "../auth.jsx";
 import { AddressText, date, DiscountLine, Empty, ErrorText, Image, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
 import { CouponManager } from "./Coupons.jsx";
 
@@ -265,6 +267,46 @@ export function SellerEarnings() {
         pays you the sale amount minus commission. Commission is charged only on delivered orders, after any coupon discount;
         cancelled and returned orders carry none. The admin records every payment here.
       </p>
+    </Page>
+  );
+}
+
+export function SellerShop() {
+  const state = useLoad("/seller/profile/");
+  const { user } = useAuth();
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const save = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    setError("");
+    setSaved(false);
+    try {
+      await api("/seller/profile/", { method: "PATCH", body: { shop_name: f.shop_name.value, shop_description: f.shop_description.value, gstin: f.gstin.value } });
+      setSaved(true);
+      state.reload();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  const d = state.data;
+  return (
+    <Page title="Shop profile" state={state}>
+      {d && (
+        <form key={d.shop_name + d.gstin + d.shop_description} onSubmit={save} className="card max-w-xl space-y-4">
+          <p className="text-sm text-slate-600">This is what customers see on your public shop page. {user && <Link to={`/shop/${user.id}`} className="font-semibold text-brand underline">View my shop page</Link>}</p>
+          <label className="block space-y-1"><span className="text-sm font-semibold">Shop name</span>
+            <input className="input" name="shop_name" maxLength="100" defaultValue={d.shop_name} required /></label>
+          <label className="block space-y-1"><span className="text-sm font-semibold">About your shop</span>
+            <textarea className="input" name="shop_description" rows="4" maxLength="500" defaultValue={d.shop_description} placeholder="What do you sell? Where are you based?" /></label>
+          <label className="block space-y-1"><span className="text-sm font-semibold">GSTIN (optional)</span>
+            <input className="input uppercase" name="gstin" maxLength="15" defaultValue={d.gstin} placeholder="21ABCDE1234F1Z5" />
+            <span className="block text-xs text-slate-500">Printed on your customers' invoices. Leave empty if you are not registered for GST.</span></label>
+          <ErrorText>{error}</ErrorText>
+          {saved && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-800">Saved.</p>}
+          <button className="btn">Save profile</button>
+        </form>
+      )}
     </Page>
   );
 }

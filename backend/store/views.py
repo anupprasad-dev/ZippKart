@@ -1,12 +1,15 @@
 import cloudinary.uploader
 from django.conf import settings
 from django.core.files.storage import default_storage
-from django.db.models import Avg, Count, F, Min, ProtectedError, Q, Sum
+from decimal import Decimal, InvalidOperation
+
+from django.db import connection
+from django.db.models import Avg, Count, Exists, F, Min, OuterRef, ProtectedError, Q, Sum
 from django.shortcuts import get_object_or_404
 from PIL import Image
 from rest_framework import generics, mixins, viewsets
-from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -16,7 +19,7 @@ from accounts.models import User
 from accounts.serializers import UserSerializer
 
 from . import serializers as s
-from .models import Address, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
+from .models import Address, Banner, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer, IsDeliveryPartner
 from .services import (EARNED, assign_partner, commission_ledger, ledger_row, partner_cash, partner_deliver, partner_row,
                        partner_pickup, record_cash_deposit, record_refund, record_commission_payment, change_status, customer_cancel, customer_return, coupon_base, evaluate_coupon, find_coupon,
@@ -26,6 +29,18 @@ PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_relate
             .annotate(avg_rating=Avg("reviews__rating"), review_count=Count("reviews", distinct=True))
             .order_by("-created_at", "-id"))  # annotate() drops Meta.ordering, so set it again for stable pages
 ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller", "parts__delivery_partner", "parts__refund")
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@throttle_classes([])
+def health(request):
+    """For the hosting service's health check and uptime monitors: is the app up and can it reach the database?"""
+    try:
+        connection.ensure_connection()
+    except Exception:
+        return Response({"status": "error"}, status=503)
+    return Response({"status": "ok"})
 
 
 # ---------- public ----------
@@ -47,6 +62,24 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(Q(name__icontains=search) | Q(description__icontains=search))
         if (category := p.get("category", "")).isdigit():
             qs = qs.filter(category_id=category)
+        if (seller := p.get("seller", "")).isdigit():
+            qs = qs.filter(seller_id=seller)
+        # price range and stock look at the options (variants) a customer can really buy
+        buyable = Variant.objects.filter(product=OuterRef("pk"), is_active=True)
+        for key, lookup in (("min_price", "price__gte"), ("max_price", "price__lte")):
+            try:
+                buyable = buyable.filter(**{lookup: Decimal(p[key])}) if key in p else buyable
+            except (InvalidOperation, ValueError):
+                pass  # a mistyped number is ignored, the list is simply not narrowed by it
+        if "min_price" in p or "max_price" in p:
+            qs = qs.filter(Exists(buyable))
+        if p.get("in_stock") in ("1", "true"):
+            qs = qs.filter(Exists(Variant.objects.filter(product=OuterRef("pk"), is_active=True, stock__gt=0)))
+        try:
+            if "min_rating" in p:
+                qs = qs.filter(avg_rating__gte=Decimal(p["min_rating"]))
+        except (InvalidOperation, ValueError):
+            pass
         if p.get("sort") == "rating":
             return qs.order_by(F("avg_rating").desc(nulls_last=True), "-id")
         order = {"price": "min_price", "-price": "-min_price"}.get(p.get("sort"))
@@ -198,6 +231,17 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
     def _part_response(self, part):
         return Response(s.PartSerializer(SellerOrder.objects.prefetch_related("items").select_related("seller").get(id=part.id)).data)
 
+    @action(detail=False, methods=["get"], url_path=r"parts/(?P<part_id>\d+)/invoice")
+    def invoice(self, request, part_id):
+        part = (SellerOrder.objects.select_related("order__customer", "seller").prefetch_related("items")
+                .filter(id=part_id, order__customer=request.user).first())
+        if not part:
+            raise NotFound("We could not find this invoice.")
+        # a bill exists once the product was handed over (also later, if it was returned)
+        if part.status not in ("delivered", "return_requested", "returned", "return_rejected") or not part.delivered_at:
+            raise ValidationError({"detail": "The invoice is ready after the order is delivered."})
+        return Response(s.InvoiceSerializer(part).data)
+
     @action(detail=False, methods=["post"], url_path=r"parts/(?P<part_id>\d+)/cancel")
     def cancel(self, request, part_id):
         return self._part_response(customer_cancel(request.user, int(part_id)))
@@ -205,6 +249,44 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["post"], url_path=r"parts/(?P<part_id>\d+)/return")
     def return_item(self, request, part_id):
         return self._part_response(customer_return(request.user, int(part_id), request.data.get("reason")))
+
+
+class BannerView(APIView):
+    """The announcement strip: newest active banner, or null."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        banner = Banner.objects.filter(is_active=True).first()
+        return Response(s.BannerSerializer(banner).data if banner else None)
+
+
+class ShopView(generics.RetrieveAPIView):
+    """Public shop page data for an approved seller."""
+    permission_classes = [AllowAny]
+    serializer_class = s.ShopSerializer
+
+    def get_queryset(self):
+        live = Q(products__is_active=True)
+        return (User.objects.filter(role="seller", seller_approved=True, is_active=True)
+                .annotate(avg_rating=Avg("products__reviews__rating", filter=live),
+                          review_count=Count("products__reviews", filter=live, distinct=True),
+                          product_count=Count("products", filter=live, distinct=True)))
+
+
+class SellerProfileView(generics.RetrieveUpdateAPIView):
+    permission_classes = [IsApprovedSeller]
+    serializer_class = s.SellerProfileSerializer
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_object(self):
+        return self.request.user
+
+
+class AdminBannerViewSet(viewsets.ModelViewSet):
+    queryset = Banner.objects.all()
+    serializer_class = s.BannerSerializer
+    permission_classes = [IsAdminRole]
+    pagination_class = None
 
 
 # ---------- seller ----------

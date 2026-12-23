@@ -121,5 +121,25 @@ npm run dev                          # http://localhost:5173
 - Login and Register share one split-screen page. After logout from a dashboard you land on the Login page.
 - **Upgrading:** run `npm install` in `frontend` once (two new font packages).
 
+## Shop polish
+- **Filters** on the home page (left side on a computer, a Filters button on a phone): price range, rating (4 stars and up, 3 stars and up), and "show only products in stock". They work together with search, category and sorting. They are saved in the page address, so a filtered list can be reloaded or shared. A mistyped number is ignored. In the API: `/api/products/?min_price=500&max_price=1500&min_rating=4&in_stock=1`.
+- **Order tracking:** every part of an order shows its steps (Placed, Confirmed, Shipped, Delivered) with the date placed, the partner's name, and the delivery date. Return steps appear after Delivered. A cancelled order says so. Customers, sellers and the admin see the same line.
+- **Addresses:** at checkout a customer can **Edit** or **Delete** a saved address. Orders already placed keep the address they were placed with.
+- **Loading and empty screens:** product lists and other pages show grey placeholders while loading. Empty lists say what to do next (for example "Start shopping" or "Clear search and filters").
+- **Dashboards:** buttons no longer wrap, amount boxes are wider, and the order line is the one place that shows who has the product.
+
+## Proper-site pieces
+- **Info pages**: About, Help and contact, Returns and refunds, Terms, Privacy (footer links). Edit your contact details in `frontend/src/lib/site.js`.
+- **404 page** for unknown links.
+- **Invoice**: after delivery, My Orders shows View invoice for each seller's part. It prints or saves as PDF (`GET /api/orders/parts/<id>/invoice/`, only the owner).
+- **Shop page** `/shop/<id>`: shop name, about, rating, all products. Linked from "by shop" on every card and from the product page.
+- **Seller shop profile** (`/seller/shop`): shop name, about text, optional GSTIN (validated, printed on invoices).
+- **Home banner** (admin, Banner): the newest active banner shows as a closable strip. Links must stay inside the site.
+- **Featured categories**: tick "Show on home page" on admin Categories to get tiles on the home page.
+- **SEO basics**: page titles and descriptions per page (`useTitle`). This is a single-page app, so link previews on WhatsApp or Facebook show the general site card, not each product. Per-product previews need server-side rendering, which is a later upgrade.
+
+## Production safety
+See `DEPLOY.md` for the full guide. In short: with `DEBUG=False` the backend refuses weak secrets or open hosts, forces https, sets secure cookies and HSTS, limits CORS to your frontend, rate-limits requests, serves `/api/health/`, and uses gunicorn and whitenoise (`Procfile`). Optional Sentry through `SENTRY_DSN`. Env examples: `backend/.env.example`, `frontend/.env.example`.
+
 ## Later phases
 All planned features are built. Deployment is the last step.

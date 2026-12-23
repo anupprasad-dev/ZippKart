@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 
 from django.conf import settings
@@ -11,13 +12,13 @@ from rest_framework import serializers
 from .services import return_window_open, seller_blocker
 from accounts.models import User
 
-from .models import Address, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, OrderItem, Product, ProductImage, Review, SellerOrder, Variant
+from .models import Address, Banner, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, OrderItem, Product, ProductImage, Review, SellerOrder, Variant
 
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
-        fields = ["id", "name"]
+        fields = ["id", "name", "is_featured"]
 
 
 class VariantSerializer(serializers.ModelSerializer):
@@ -60,6 +61,7 @@ class ProductSerializer(serializers.ModelSerializer):
     variants = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
     category_name = serializers.CharField(source="category.name", read_only=True)
+    seller_id = serializers.IntegerField(read_only=True)
     shop_name = serializers.CharField(source="seller.shop_name", read_only=True)
     avg_rating = serializers.SerializerMethodField()
     review_count = serializers.SerializerMethodField()
@@ -67,7 +69,7 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = ["id", "name", "description", "image_url", "images", "category", "category_name",
-                  "shop_name", "is_active", "avg_rating", "review_count", "variants"]
+                  "seller_id", "shop_name", "is_active", "avg_rating", "review_count", "variants"]
 
     def get_images(self, product):
         # the cover comes first, so the product page opens on the photo the seller chose
@@ -202,7 +204,7 @@ class PartSerializer(serializers.ModelSerializer):
     class Meta:
         model = SellerOrder
         fields = ["id", "shop_name", "status", "subtotal", "discount", "items", "return_reason", "can_cancel", "can_return",
-                  "delivery_partner", "delivery_partner_name", "picked_up_at", "partner_delivered_at", "refund"]
+                  "delivery_partner", "delivery_partner_name", "picked_up_at", "partner_delivered_at", "delivered_at", "refund"]
 
     def get_refund(self, part):
         refund = getattr(part, "refund", None)  # one-to-one: missing means no refund is due
@@ -304,7 +306,7 @@ class AdminCategorySerializer(CategorySerializer):
 
 class SellerCategorySerializer(AdminCategorySerializer):
     class Meta(AdminCategorySerializer.Meta):
-        read_only_fields = ["name", "commission_percent"]
+        read_only_fields = ["name", "commission_percent", "is_featured"]
 
 
 class CommissionPaymentSerializer(serializers.ModelSerializer):
@@ -395,3 +397,83 @@ class CashDepositSerializer(serializers.ModelSerializer):
     class Meta:
         model = CashDeposit
         fields = ["id", "partner", "partner_name", "amount", "note", "created_at"]
+
+
+class BannerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Banner
+        fields = ["id", "text", "link_label", "link_url", "is_active", "created_at"]
+        read_only_fields = ["created_at"]
+
+    def validate_link_url(self, value):
+        value = value.strip()
+        if value and (not value.startswith("/") or value.startswith("//")):
+            raise serializers.ValidationError("Use a link inside the site, starting with a single /, like /?category=3.")
+        return value
+
+    def validate(self, data):
+        if data.get("link_url") and not data.get("link_label", getattr(self.instance, "link_label", "")):
+            raise serializers.ValidationError({"link_label": "Add the button text for this link."})
+        return data
+
+
+GSTIN_RE = re.compile(r"^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$")
+
+
+class SellerProfileSerializer(serializers.ModelSerializer):
+    shop_name = serializers.CharField(max_length=100)
+
+    class Meta:
+        model = User
+        fields = ["shop_name", "shop_description", "gstin"]
+
+    def validate_gstin(self, value):
+        value = value.strip().upper()
+        if value and not GSTIN_RE.match(value):
+            raise serializers.ValidationError("Enter a valid 15-character GSTIN, like 21ABCDE1234F1Z5.")
+        return value
+
+
+class ShopSerializer(serializers.ModelSerializer):
+    avg_rating = serializers.FloatField(read_only=True)
+    review_count = serializers.IntegerField(read_only=True)
+    product_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "shop_name", "shop_description", "avg_rating", "review_count", "product_count"]
+
+
+class InvoiceSerializer(serializers.ModelSerializer):
+    """What a customer prints as the bill for one delivered part of an order."""
+    invoice_no = serializers.SerializerMethodField()
+    order_id = serializers.IntegerField(read_only=True)
+    ordered_at = serializers.DateTimeField(source="order.created_at", read_only=True)
+    customer = serializers.CharField(source="order.customer.name", read_only=True)
+    address = serializers.JSONField(source="order.shipping_address", read_only=True)
+    seller = serializers.SerializerMethodField()
+    items = serializers.SerializerMethodField()
+    items_total = serializers.SerializerMethodField()
+    payment = serializers.SerializerMethodField()
+    coupon_code = serializers.CharField(source="order.coupon_code", read_only=True)
+
+    class Meta:
+        model = SellerOrder
+        fields = ["id", "invoice_no", "order_id", "ordered_at", "delivered_at", "customer", "address", "seller", "items",
+                  "items_total", "discount", "subtotal", "coupon_code", "payment"]
+
+    def get_invoice_no(self, part):
+        return f"ZK-{part.order_id}-{part.id}"
+
+    def get_seller(self, part):
+        return {"shop_name": part.seller.shop_name, "gstin": part.seller.gstin}
+
+    def get_items(self, part):
+        return [{"name": i.product_name, "variant": i.variant_name, "price": i.price, "quantity": i.quantity,
+                 "line_total": i.price * i.quantity} for i in part.items.all()]
+
+    def get_items_total(self, part):
+        return sum((i.price * i.quantity for i in part.items.all()), Decimal("0"))
+
+    def get_payment(self, part):
+        return "Cash on delivery"

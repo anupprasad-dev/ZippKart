@@ -755,3 +755,116 @@ class FlowTests(APITestCase):
         self.login(self.customer)
         self.client.post("/api/cart/", {"variant": self.variants[0].id, "quantity": 1})
         self.assertEqual(self.client.post("/api/coupons/apply/", {"code": "SHOP1"}).status_code, 400)
+
+    # ---- shop filters and address management
+    def test_product_filters(self):
+        for product in Product.objects.all():  # visible products need 6 photos
+            for i in range(6):
+                ProductImage.objects.create(product=product, url=f"https://res.cloudinary.com/x/{product.id}{i}.png", position=i, is_cover=i == 0)
+        names = lambda q: sorted(p["name"] for p in self.client.get("/api/products/" + q).data["results"])
+        self.assertEqual(names(""), ["Shirt 1", "Shirt 2"])  # Rs 100 and Rs 200
+        self.assertEqual(names("?min_price=150"), ["Shirt 2"])
+        self.assertEqual(names("?max_price=150"), ["Shirt 1"])
+        self.assertEqual(names("?min_price=100&max_price=200"), ["Shirt 1", "Shirt 2"])
+        self.assertEqual(names("?min_price=abc&max_price="), ["Shirt 1", "Shirt 2"])  # mistyped numbers are ignored
+        Variant.objects.filter(id=self.variants[0].id).update(stock=0)
+        self.assertEqual(names("?in_stock=1"), ["Shirt 2"])
+        self.assertEqual(names("?in_stock=0"), ["Shirt 1", "Shirt 2"])
+        Variant.objects.filter(id=self.variants[1].id).update(is_active=False)
+        self.assertEqual(names("?in_stock=1"), [])  # a switched-off option is not for sale
+        Variant.objects.filter(id=self.variants[1].id).update(is_active=True)
+        Review.objects.create(product=self.variants[1].product, user=self.customer, rating=5)
+        self.assertEqual(names("?min_rating=4"), ["Shirt 2"])
+        self.assertEqual(names("?min_rating=4&max_price=150"), [])  # filters combine
+        self.assertEqual(names("?min_rating=zzz"), ["Shirt 1", "Shirt 2"])
+        self.assertEqual(len(self.client.get("/api/products/?min_price=100&sort=price").data["results"]), 2)
+
+    def test_address_edit_delete_keeps_old_orders(self):
+        order = self.place(self.customer).data
+        address = self.customer.addresses.get()
+        res = self.client.patch(f"/api/addresses/{address.id}/", {"line": "New street 9", "pincode": "751002"})
+        self.assertEqual((res.status_code, res.data["line"]), (200, "New street 9"))
+        self.assertEqual(self.client.patch(f"/api/addresses/{address.id}/", {"pincode": "12"}).status_code, 400)
+        seen = self.client.get("/api/orders/").data["results"][0]
+        self.assertEqual(seen["shipping_address"]["line"], "a")  # an order keeps the address it was placed with
+        self.assertEqual(self.client.delete(f"/api/addresses/{address.id}/").status_code, 204)
+        self.assertEqual(self.client.get("/api/orders/").data["results"][0]["shipping_address"]["line"], "a")
+        other = User.objects.create_user("o@x.com", "pass-Word-123", name="O")
+        theirs = other.addresses.create(full_name="O", phone="9876543210", line="x", city="y", state="z", pincode="751001")
+        self.assertEqual(self.client.patch(f"/api/addresses/{theirs.id}/", {"line": "hack"}).status_code, 404)
+        self.assertEqual(self.client.delete(f"/api/addresses/{theirs.id}/").status_code, 404)
+
+    # ---------- proper-site pieces: banner, shop page, invoice, featured categories ----------
+    def test_banner_public_and_admin_managed(self):
+        self.assertIsNone(self.client.get("/api/banner/").data)
+        admin = self.admin_user()
+        self.login(admin)
+        res = self.client.post("/api/admin/banners/", {"text": "Free delivery this week", "link_label": "Shop now", "link_url": "/?category=1"}, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        for bad in ("https://evil.com", "//evil.com"):
+            self.assertEqual(self.client.post("/api/admin/banners/", {"text": "x", "link_label": "Go", "link_url": bad}).status_code, 400)
+        self.assertEqual(self.client.post("/api/admin/banners/", {"text": "x", "link_url": "/a"}).status_code, 400)  # link needs a label
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get("/api/banner/").data["text"], "Free delivery this week")
+        self.login(self.customer)
+        self.assertEqual(self.client.post("/api/admin/banners/", {"text": "x"}).status_code, 403)
+        self.login(admin)
+        self.client.patch(f"/api/admin/banners/{res.data['id']}/", {"is_active": False})
+        self.client.force_authenticate(None)
+        self.assertIsNone(self.client.get("/api/banner/").data)
+
+    def test_featured_categories_flag_is_admin_only(self):
+        cat = Category.objects.get()
+        self.assertFalse(self.client.get("/api/categories/").data[0]["is_featured"])
+        self.login(self.admin_user())
+        self.assertEqual(self.client.patch(f"/api/admin/categories/{cat.id}/", {"is_featured": True}).status_code, 200)
+        self.client.force_authenticate(None)
+        self.assertTrue(self.client.get("/api/categories/").data[0]["is_featured"])
+        self.login(self.sellers[0])  # a seller cannot feature a category
+        self.client.patch(f"/api/seller/categories/{cat.id}/", {"is_featured": False})
+        self.assertTrue(Category.objects.get().is_featured)
+
+    def test_shop_page_and_seller_filter(self):
+        shop = self.sellers[0]
+        Review.objects.create(product=shop.products.get(), user=self.customer, rating=4)
+        res = self.client.get(f"/api/shops/{shop.id}/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual((res.data["shop_name"], res.data["product_count"], res.data["review_count"]), ("Shop 1", 1, 1))
+        self.assertEqual(res.data["avg_rating"], 4.0)
+        self.assertNotIn("email", res.data)
+        self.assertEqual(self.client.get(f"/api/shops/{self.customer.id}/").status_code, 404)  # not a seller
+        names = [p["name"] for p in self.client.get(f"/api/products/?seller={shop.id}").data["results"]]
+        self.assertEqual(names, ["Shirt 1"])
+        User.objects.filter(id=shop.id).update(seller_approved=False)
+        self.assertEqual(self.client.get(f"/api/shops/{shop.id}/").status_code, 404)  # unapproved shops stay hidden
+
+    def test_seller_profile_and_gstin(self):
+        self.login(self.sellers[0])
+        res = self.client.patch("/api/seller/profile/", {"shop_description": "Shirts since 2020", "gstin": "21abcde1234f1z5"})
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["gstin"], "21ABCDE1234F1Z5")
+        self.assertEqual(self.client.patch("/api/seller/profile/", {"gstin": "123"}).status_code, 400)
+        self.assertEqual(self.client.patch("/api/seller/profile/", {"shop_name": ""}).status_code, 400)
+        self.assertEqual(self.client.get("/api/shops/%d/" % self.sellers[0].id).data["shop_description"], "Shirts since 2020")
+        self.login(self.customer)
+        self.assertEqual(self.client.get("/api/seller/profile/").status_code, 403)
+
+    def test_invoice_only_for_delivered_part_of_own_order(self):
+        part = self.order().data["parts"][0]
+        url = f"/api/orders/parts/{part['id']}/invoice/"
+        self.assertEqual(self.client.get(url).status_code, 400)  # not delivered yet
+        SellerOrder.objects.filter(id=part["id"]).update(status="delivered", delivered_at=timezone.now())
+        User.objects.filter(id=SellerOrder.objects.get(id=part["id"]).seller_id).update(gstin="21ABCDE1234F1Z5")
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200, res.data)
+        order_id = SellerOrder.objects.get(id=part["id"]).order_id
+        self.assertEqual(res.data["invoice_no"], f"ZK-{order_id}-{part['id']}")
+        self.assertEqual(res.data["seller"]["gstin"], "21ABCDE1234F1Z5")
+        self.assertEqual(res.data["payment"], "Cash on delivery")
+        self.assertEqual(res.data["items"][0]["line_total"], res.data["items_total"])
+        self.assertEqual(res.data["address"]["city"], "Bhubaneswar")
+        other = User.objects.create_user("o2@x.com", "pass-Word-123", name="O")
+        self.login(other)
+        self.assertEqual(self.client.get(url).status_code, 404)  # someone else's bill
+        self.login(self.sellers[1])
+        self.assertEqual(self.client.get(url).status_code, 403)

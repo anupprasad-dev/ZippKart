@@ -10,6 +10,7 @@ class Category(models.Model):
     # Zippkart's cut of every sale in this category. Copied onto each order item, so changing it affects new orders only.
     commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=10,
                                              validators=[MinValueValidator(0), MaxValueValidator(100)])
+    is_featured = models.BooleanField(default=False)  # shown as a tile on the home page
 
     class Meta:
         ordering = ["name"]
@@ -183,6 +184,21 @@ class OrderItem(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2)
     quantity = models.PositiveIntegerField()
     commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+
+
+class Banner(models.Model):
+    """The announcement strip at the top of the store. The newest active one is shown."""
+    text = models.CharField(max_length=160)
+    link_label = models.CharField(max_length=30, blank=True)
+    link_url = models.CharField(max_length=200, blank=True)  # a path inside the site, like /?category=3
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.text
 
 
 class Wishlist(models.Model):

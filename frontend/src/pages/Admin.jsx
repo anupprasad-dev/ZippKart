@@ -147,7 +147,7 @@ export function AdminOrders() {
   // every confirmed order needs a Zippkart delivery partner, until the partner takes the product
   const assign = (part) => {
     if (part.status !== "confirmed" || part.picked_up_at) {
-      return part.picked_up_at && <p className="text-sm text-slate-600">{part.delivery_partner_name} took the product.</p>;
+      return null; // the order tracker above already shows who has the product
     }
     return (
       <label className="flex flex-wrap items-center gap-2 text-sm">
@@ -258,6 +258,7 @@ function CategoryRow({ c, run }) {
         <input className="input w-24" type="number" min="0" max="100" step="0.01" value={rate} aria-label={`Commission for ${c.name}`}
           onChange={(e) => setRate(e.target.value)} />
         <span className="text-sm">%</span>
+        <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={c.is_featured} onChange={(e) => run(`/admin/categories/${c.id}/`, "PATCH", { is_featured: e.target.checked })} />Show on home page</label>
         <button className="btn-light" disabled={!changed || rate === ""} onClick={() => run(`/admin/categories/${c.id}/`, "PATCH", { commission_percent: rate })}>Save</button>
         <button className="text-sm text-red-600" onClick={() => run(`/admin/categories/${c.id}/`, "DELETE")}>Delete</button>
       </div>
@@ -307,7 +308,7 @@ export function AdminCommission() {
           </div>
           {Number(r.due) !== 0 && (
             <form onSubmit={(e) => record(e, r.seller, Number(r.due) > 0 ? "from_seller" : "to_seller")} className="flex flex-col gap-2 sm:flex-row">
-              <input className="input sm:w-44" name="amount" type="number" min="0.01" max={Math.abs(Number(r.due))} step="0.01"
+              <input className="input sm:w-56" name="amount" type="number" min="0.01" max={Math.abs(Number(r.due))} step="0.01"
                 placeholder={Number(r.due) > 0 ? "Amount received ₹" : "Amount you paid out ₹"} required />
               <input className="input" name="note" maxLength={200} placeholder="Note (e.g. UPI ref)" />
               <button className="btn">{Number(r.due) > 0 ? "Record payment received" : "Record payout sent"}</button>
@@ -378,7 +379,7 @@ export function AdminDelivery() {
           {Number(p.in_hand) > 0 && (
             <form onSubmit={(e) => { e.preventDefault(); const f = e.target; call("/admin/delivery/deposits/", "POST", { partner: p.partner, amount: f.amount.value, note: f.note.value }, f); }}
               className="flex flex-col gap-2 sm:flex-row">
-              <input className="input sm:w-44" name="amount" type="number" min="0.01" max={p.in_hand} step="0.01" placeholder="Cash received ₹" required />
+              <input className="input sm:w-56" name="amount" type="number" min="0.01" max={p.in_hand} step="0.01" placeholder="Cash received ₹" required />
               <input className="input" name="note" maxLength={200} placeholder="Note" />
               <button className="btn">Record deposit</button>
             </form>
@@ -394,6 +395,43 @@ export function AdminDelivery() {
         </div>
       ))}
       <Pager data={history.data} page={page} setPage={setPage} />
+    </Page>
+  );
+}
+
+export function AdminBanner() {
+  const state = useLoad("/admin/banners/");
+  const { error, run } = useAction(state.reload);
+  const add = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const ok = await run("/admin/banners/", "POST", { text: f.text.value, link_label: f.label.value, link_url: f.url.value, is_active: true });
+    if (ok) f.reset();
+  };
+  const newest = state.data?.find((b) => b.is_active);
+  return (
+    <Page title="Home page banner" state={state}>
+      <p className="text-sm text-slate-600">The newest banner that is switched on shows as a strip at the top of the shop. Visitors can close it. Link is optional: use a path inside the site, like <code>/?category=3</code>.</p>
+      <form onSubmit={add} className="card grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
+        <input className="input" name="text" maxLength="160" placeholder="Message, for example: Free delivery on every order this week" required aria-label="Banner message" />
+        <input className="input" name="label" maxLength="30" placeholder="Button text" aria-label="Button text" />
+        <input className="input" name="url" maxLength="200" placeholder="/?category=1" aria-label="Link" />
+        <button className="btn">Add banner</button>
+      </form>
+      <ErrorText>{error}</ErrorText>
+      {state.data?.length === 0 && <Empty>No banners yet. Add one above.</Empty>}
+      {state.data?.map((b) => (
+        <div key={b.id} className="card flex flex-wrap items-center justify-between gap-2 py-3">
+          <div className="min-w-0">
+            <p className="font-semibold">{b.text}{b === newest && <span className="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800">Showing now</span>}</p>
+            {b.link_url && <p className="text-sm text-slate-500">{b.link_label} → {b.link_url}</p>}
+          </div>
+          <div className="flex gap-2">
+            <button className="btn-light" onClick={() => run(`/admin/banners/${b.id}/`, "PATCH", { is_active: !b.is_active })}>{b.is_active ? "Switch off" : "Switch on"}</button>
+            <button className="text-sm text-red-600" onClick={() => run(`/admin/banners/${b.id}/`, "DELETE")}>Delete</button>
+          </div>
+        </div>
+      ))}
     </Page>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SITE } from "../lib/site.js";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { BagIcon, BoxIcon, CashIcon, HeartIcon, Logo, ReturnIcon, SearchIcon, StarIcon, UserIcon } from "./icons.jsx";
@@ -6,10 +7,10 @@ import { useLoad } from "./ui.jsx";
 
 const DASH_LINKS = {
   delivery: [["/delivery", "My Deliveries"]],
-  seller: [["/seller/products", "My Products"], ["/seller/orders", "Orders"], ["/seller/coupons", "Coupons"], ["/seller/earnings", "Earnings"]],
+  seller: [["/seller/products", "My Products"], ["/seller/orders", "Orders"], ["/seller/coupons", "Coupons"], ["/seller/earnings", "Earnings"], ["/seller/shop", "Shop profile"]],
   admin: [["/admin", "Dashboard"], ["/admin/orders", "Orders"], ["/admin/products", "Products"], ["/admin/categories", "Categories"],
           ["/admin/users", "Users"], ["/admin/delivery", "Delivery"], ["/admin/commission", "Commission"], ["/admin/refunds", "Refunds"],
-          ["/admin/coupons", "Coupons"], ["/admin/reviews", "Reviews"]],
+          ["/admin/coupons", "Coupons"], ["/admin/banners", "Banner"], ["/admin/reviews", "Reviews"]],
 };
 const ROLE_NAME = { delivery: "Delivery partner", seller: "Seller", admin: "Admin" };
 
@@ -19,6 +20,26 @@ export const Wordmark = ({ size }) => (
     <span className="font-display text-[22px] font-extrabold tracking-tight">Zippkart</span>
   </span>
 );
+
+// A one-line announcement set by the admin. A visitor can close it for the rest of the visit.
+function Announcement() {
+  const banner = useLoad("/banner/").data;
+  const [hidden, setHidden] = useState(null); // id of a banner closed in this tab
+  const key = banner ? `zk_banner_${banner.id}` : "";
+  let seen = false;
+  try { seen = !!key && !!sessionStorage.getItem(key); } catch { /* storage blocked: show it */ }
+  if (!banner || seen || hidden === banner.id) return null;
+  const close = () => { setHidden(banner.id); try { sessionStorage.setItem(key, "1"); } catch { /* private mode: it just returns next visit */ } };
+  return (
+    <div className="bg-brand text-white" role="region" aria-label="Announcement">
+      <div className="mx-auto flex max-w-7xl items-center justify-center gap-3 px-4 py-2 text-center text-sm font-semibold">
+        <p>{banner.text}</p>
+        {banner.link_url && <Link to={banner.link_url} className="shrink-0 rounded-full bg-accent px-3 py-0.5 text-xs font-extrabold text-ink hover:brightness-95">{banner.link_label}</Link>}
+        <button onClick={close} aria-label="Close announcement" className="ml-1 shrink-0 text-lg leading-none text-white/80 hover:text-white">×</button>
+      </div>
+    </div>
+  );
+}
 
 // ---------- shop (customers and visitors) ----------
 function StoreHeader() {
@@ -103,7 +124,16 @@ function Footer() {
           {!user && <Link to="/register" className="btn-accent">Become a seller</Link>}
         </div>
       </div>
-      <p className="border-t border-white/10 py-4 text-center text-xs text-slate-500">© {new Date().getFullYear()} Zippkart</p>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-4 text-xs text-slate-500">
+          <p>© {new Date().getFullYear()} {SITE.name}</p>
+          <nav aria-label="About and policies" className="flex flex-wrap gap-x-5 gap-y-1.5 font-medium">
+            {[["/about", "About us"], ["/help", "Help and contact"], ["/returns", "Returns and refunds"], ["/terms", "Terms of use"], ["/privacy", "Privacy"]].map(([to, name]) => (
+              <Link key={to} to={to} className="text-slate-400 hover:text-white">{name}</Link>
+            ))}
+          </nav>
+        </div>
+      </div>
     </footer>
   );
 }
@@ -112,6 +142,7 @@ export function StoreLayout() {
   const { search } = useLocation();
   return (
     <div className="flex min-h-screen flex-col">
+      <Announcement />
       <StoreHeader key={search} />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6"><Outlet /></main>
       <Footer />

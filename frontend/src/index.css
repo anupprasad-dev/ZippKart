@@ -38,11 +38,18 @@
 }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-accent { @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-light { @apply inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-accent { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-light { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50; }
   .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-2 focus:outline-brand/25; }
   .card { @apply rounded-2xl border border-slate-200 bg-white p-4; }
   .chip { @apply shrink-0 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 transition-colors hover:border-brand hover:text-brand; }
   .chip[aria-pressed="true"] { @apply border-ink bg-ink text-white hover:text-white; }
+}
+
+/* Printing an invoice: only the bill itself goes on paper, not the shop header, banner or footer. */
+@media print {
+  header.sticky, footer, [aria-label="Announcement"] { display: none !important; }
+  body { background: #fff; }
+  main { padding: 0 !important; max-width: none !important; }
 }

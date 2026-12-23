@@ -34,11 +34,46 @@ export function useLoad(path) {
 export const ErrorText = ({ children }) =>
   children ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">{children}</p> : null;
 
-export const Empty = ({ children }) => (
-  <p className="rounded-2xl border border-dashed border-slate-300 bg-white/60 px-4 py-12 text-center text-slate-500">{children}</p>
+// An empty screen explains itself and says what to do next. `action` is a link or button.
+export const Empty = ({ children, icon: Icon, action }) => (
+  <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-4 py-12 text-center text-slate-500">
+    {Icon && <span className="grid size-12 place-items-center rounded-full bg-brand-soft text-brand"><Icon width={24} height={24} /></span>}
+    <p className="max-w-md">{children}</p>
+    {action}
+  </div>
 );
 
-export function Page({ title, state, children, actions }) {
+// Grey shapes shown while data loads. Pulses only when the person has not asked for less motion.
+export const Bar = ({ className = "" }) => <div className={`rounded-md bg-slate-200 motion-safe:animate-pulse ${className}`} />;
+
+export function ListSkeleton({ rows = 3 }) {
+  return (
+    <div className="space-y-3" role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="card space-y-3">
+          <Bar className="h-4 w-1/3" />
+          <Bar className="h-3 w-2/3" />
+          <Bar className="h-3 w-1/2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function GridSkeleton({ count = 8 }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4" role="status" aria-label="Loading products">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <Bar className="aspect-[4/5] rounded-none" />
+          <div className="space-y-2 p-3.5"><Bar className="h-4 w-4/5" /><Bar className="h-3 w-1/2" /><Bar className="h-6 w-1/3" /></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Page({ title, state, children, actions, skeleton }) {
   return (
     <section className="space-y-4">
       {(title || actions) && (
@@ -47,7 +82,7 @@ export function Page({ title, state, children, actions }) {
           {actions}
         </div>
       )}
-      {state?.error ? <ErrorText>{state.error}</ErrorText> : state && !state.data ? <p className="text-slate-500">Loading...</p> : children}
+      {state?.error ? <ErrorText>{state.error}</ErrorText> : state && !state.data ? (skeleton || <ListSkeleton />) : children}
     </section>
   );
 }
@@ -142,16 +177,18 @@ export function ProductCard({ p, heart }) {
         <div className="aspect-[4/5] bg-slate-50 p-3">
           <Image src={p.image_url} alt={p.name} className="size-full" />
         </div>
-        <div className="space-y-1 p-3.5">
-          <h2 className="line-clamp-2 min-h-[2.5rem] text-[15px] font-semibold leading-tight">{p.name}</h2>
-          <p className="truncate text-xs text-slate-500">by {p.shop_name}</p>
+        <h2 className="line-clamp-2 min-h-[2.5rem] px-3.5 pt-3.5 text-[15px] font-semibold leading-tight">{p.name}</h2>
+      </Link>
+      <div className="space-y-1 px-3.5 pb-3.5 pt-1">
+        <p className="truncate text-xs text-slate-500">by <Link to={`/shop/${p.seller_id}`} className="font-medium hover:text-brand hover:underline">{p.shop_name}</Link></p>
+        <Link to={`/product/${p.id}`} tabIndex={-1} className="block space-y-1">
           <Stars value={p.avg_rating} count={p.review_count} />
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="rounded-md rounded-tr-xl bg-accent px-2.5 py-1 font-display text-base font-extrabold">{priceFrom(p)}</span>
             <StockNote stock={stock} />
           </div>
-        </div>
-      </Link>
+        </Link>
+      </div>
     </article>
   );
 }

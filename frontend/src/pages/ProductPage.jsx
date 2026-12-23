@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTitle } from "../lib/site.js";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
@@ -17,6 +18,7 @@ export default function ProductPage() {
   const [busy, setBusy] = useState(false);
 
   const p = state.data;
+  useTitle(p?.name, p ? `${p.name} by ${p.shop_name}. ${p.description || ""}` : undefined);
   const variant = p?.variants.find((v) => v.id === chosen) || p?.variants.find((v) => v.stock > 0) || p?.variants[0];
 
   const add = async (buyNow) => {
@@ -42,7 +44,7 @@ export default function ProductPage() {
           <Gallery key={p.id} images={p.images} name={p.name} />
           <div className="min-w-0 space-y-4">
             <p className="text-sm text-slate-500"><Link to={`/?category=${p.category}`} className="font-semibold hover:text-brand">{p.category_name}</Link>
-              <span className="mx-2 text-slate-300">/</span>Sold by <b className="text-ink">{p.shop_name}</b></p>
+              <span className="mx-2 text-slate-300">/</span>Sold by <Link to={`/shop/${p.seller_id}`} className="font-bold text-ink hover:text-brand hover:underline">{p.shop_name}</Link></p>
             <div className="flex items-start justify-between gap-3">
               <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">{p.name}</h1>
               {(!user || user.role === "customer") && (

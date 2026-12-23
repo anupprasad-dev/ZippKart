@@ -14,7 +14,9 @@ export default function Checkout() {
   const navigate = useNavigate();
   const [chosen, setChosen] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null); // the address being edited, or null for a new one
   const [error, setError] = useState("");
+  const [addrError, setAddrError] = useState("");
   const [busy, setBusy] = useState(false);
   const [coupon, setCoupon] = useState(null); // { code, discount }
   const [couponError, setCouponError] = useState("");
@@ -36,16 +38,34 @@ export default function Checkout() {
 
   const save = async (e) => {
     e.preventDefault();
-    setError("");
+    setAddrError("");
     try {
-      const saved = await api("/addresses/", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+      const body = Object.fromEntries(new FormData(e.target));
+      const saved = editing
+        ? await api(`/addresses/${editing.id}/`, { method: "PATCH", body })
+        : await api("/addresses/", { method: "POST", body });
       setChosen(saved.id);
       setShowForm(false);
+      setEditing(null);
       await addresses.reload();
     } catch (err) {
-      setError(err.message);
+      setAddrError(err.message);
     }
   };
+
+  const remove = async (a) => {
+    if (!window.confirm("Delete this address? Orders you already placed keep it.")) return;
+    setAddrError("");
+    try {
+      await api(`/addresses/${a.id}/`, { method: "DELETE" });
+      if (chosen === a.id) setChosen(null);
+      await addresses.reload();
+    } catch (err) {
+      setAddrError(err.message);
+    }
+  };
+
+  const openForm = (address = null) => { setEditing(address); setShowForm(true); setAddrError(""); };
 
   const order = async () => {
     setBusy(true);
@@ -68,22 +88,33 @@ export default function Checkout() {
         <div className="space-y-3">
           <h2 className="text-xl font-bold">Delivery address</h2>
           {list.map((a) => (
-            <label key={a.id} className={`card flex cursor-pointer gap-3 ${selected === a.id ? "border-brand bg-brand-soft/50" : ""}`}>
-              <input type="radio" name="address" className="mt-1 accent-brand" checked={selected === a.id} onChange={() => setChosen(a.id)} />
-              <AddressText a={a} />
-            </label>
+            <div key={a.id} className={`card flex flex-wrap items-start gap-3 ${selected === a.id ? "border-brand bg-brand-soft/50" : ""}`}>
+              <label className="flex flex-1 cursor-pointer gap-3">
+                <input type="radio" name="address" className="mt-1 accent-brand" checked={selected === a.id} onChange={() => setChosen(a.id)} />
+                <AddressText a={a} />
+              </label>
+              <div className="flex gap-3 text-sm font-semibold">
+                <button type="button" className="text-brand hover:underline" aria-label={`Edit address of ${a.full_name}`} onClick={() => openForm(a)}>Edit</button>
+                <button type="button" className="text-red-600 hover:underline" aria-label={`Delete address of ${a.full_name}`} onClick={() => remove(a)}>Delete</button>
+              </div>
+            </div>
           ))}
           {showForm || list.length === 0 ? (
-            <form onSubmit={save} className="card grid gap-3 sm:grid-cols-2">
+            <form onSubmit={save} key={editing?.id || "new"} className="card grid gap-3 sm:grid-cols-2">
+              <h3 className="text-lg font-bold sm:col-span-2">{editing ? "Edit address" : "Add a new address"}</h3>
               {FIELDS.map(([name, label]) => (
-                <input key={name} name={name} placeholder={label} aria-label={label} required
+                <input key={name} name={name} placeholder={label} aria-label={label} required defaultValue={editing?.[name] || ""}
                   className={`input ${name === "line" ? "sm:col-span-2" : ""}`} />
               ))}
-              <button className="btn">Save address</button>
+              <div className="flex gap-2 sm:col-span-2">
+                <button className="btn">{editing ? "Save changes" : "Save address"}</button>
+                {list.length > 0 && <button type="button" className="btn-light" onClick={() => { setShowForm(false); setEditing(null); }}>Cancel</button>}
+              </div>
             </form>
           ) : (
-            <button className="btn-light" onClick={() => setShowForm(true)}>+ Add new address</button>
+            <button className="btn-light" onClick={() => openForm()}>+ Add new address</button>
           )}
+          <ErrorText>{addrError}</ErrorText>
         </div>
         <aside className="card space-y-3 lg:sticky lg:top-36">
           <h2 className="text-xl font-bold">Order summary</h2>
