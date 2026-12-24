@@ -1,32 +1,40 @@
-# Deploying Zippkart
+# Deploying Zippkart (free): Neon + Render + Netlify + Cloudinary
 
-You will put three things online: the **database** (PostgreSQL), the **backend** (Django API) and the **frontend** (React). Images go to **Cloudinary**.
-Any host works. This guide uses Render (backend + database) and Vercel (frontend) because both have free plans.
-Nothing here is done for you. Follow the steps in order and keep the values you create, you need them again later.
+| Part | Where | Cost |
+|---|---|---|
+| Database (PostgreSQL) | **Neon** | Free |
+| Backend (Django API) | **Render** | Free, but it sleeps when idle (step 6 fixes this) |
+| Frontend (React) | **Netlify** | Free |
+| Product photos | **Cloudinary** | Free |
+| Keep-awake ping | **UptimeRobot** | Free |
+
+Nothing here is done for you: you create the accounts and paste the values. Do the steps in order and keep each value you create, you need them again later.
+Free plans change. If a screen looks different from what is written here, follow the same idea with the new names.
 
 ## 0. Before you start
-- Push the project to GitHub (`backend/` and `frontend/` in one repo is fine).
-- Make a free account on: Render, Vercel, Cloudinary.
-- Edit `frontend/src/lib/site.js`: put your real support email, phone and address. These show on Help, Terms, Privacy and invoices.
+- Push the project to GitHub (`backend/` and `frontend/` in one repo).
+- Edit `frontend/src/lib/site.js` and put your real support email, phone and address.
 
 ## 1. Cloudinary (product photos)
-1. In the Cloudinary dashboard copy the **API environment variable**. It looks like `cloudinary://123456:abcDEF@yourcloudname`.
-2. Keep it. It becomes `CLOUDINARY_URL` below.
+Copy the **API environment variable** from the dashboard. It looks like `cloudinary://123456:abcDEF@yourcloudname`. It becomes `CLOUDINARY_URL`.
 
-## 2. Database
-Render: New, PostgreSQL, free plan. Copy the **Internal Database URL** (use the External one if your backend is on another host).
-It becomes `DATABASE_URL`.
-Free databases can expire. Before real customers use the site, take a paid plan or a host with automatic backups (see "Backups").
+## 2. Neon (database)
+1. neon.tech, create a project, choose a region near India if offered (Singapore is closest).
+2. Copy the **connection string**. It looks like `postgresql://user:password@ep-xxxx.region.aws.neon.tech/neondb?sslmode=require`.
+   It becomes `DATABASE_URL`. Use it exactly as shown.
+3. Neon also pauses when idle and wakes in about a second. That is normal.
 
-## 3. Backend on Render
-New, Web Service, connect your GitHub repo, then:
+## 3. Render (backend)
+New, **Web Service**, connect the GitHub repo (or use New, Blueprint, which reads `render.yaml` and asks you for the secret values).
 
 | Setting | Value |
 |---|---|
 | Root directory | `backend` |
+| Runtime | Python 3 |
 | Build command | `pip install -r requirements.txt && python manage.py collectstatic --noinput` |
-| Start command | `python manage.py migrate --noinput && gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 3 --timeout 60` |
+| Start command | `python manage.py migrate --noinput && gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --timeout 60` |
 | Health check path | `/api/health/` |
+| Instance type | Free |
 
 Environment variables:
 
@@ -34,58 +42,67 @@ Environment variables:
 |---|---|
 | `SECRET_KEY` | A random 50+ character string. Make one: `python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"` |
 | `DEBUG` | `False` |
-| `ALLOWED_HOSTS` | Your backend domain only, like `zippkart-api.onrender.com` (no `https://`) |
-| `CORS_ORIGINS` | Your frontend address, like `https://zippkart.vercel.app` (no slash at the end) |
+| `ALLOWED_HOSTS` | Your Render address only, like `zippkart-api.onrender.com` (no `https://`, no `*`) |
+| `CORS_ORIGINS` | Your Netlify address, like `https://zippkart.netlify.app` (no slash at the end). Put a temporary value now and fix it in step 5. |
 | `CSRF_TRUSTED_ORIGINS` | `https://zippkart-api.onrender.com` |
 | `DATABASE_URL` | From step 2 |
 | `CLOUDINARY_URL` | From step 1 |
-| `SENTRY_DSN` | Optional, from sentry.io. You get an alert when something breaks. |
+| `SENTRY_DSN` | Optional |
 
 The app refuses to start if `SECRET_KEY` is weak or `ALLOWED_HOSTS` is empty or `*`. That is on purpose: read the error in the Render logs and fix the value.
-
-When it is live, open `https://YOUR-BACKEND/api/health/`. You should see `{"status":"ok"}`.
+When it is live, open `https://YOUR-BACKEND/api/health/`. You should see `{"status":"ok"}`. The first open after sleep can take up to a minute.
 
 ## 4. First admin account
-In the Render service, open **Shell** and run:
-
+Render's free plan has no Shell. Do it from your own computer instead, pointing at Neon:
 ```
+cd backend
+pip install -r requirements.txt
+set DATABASE_URL=postgresql://...your Neon string...     (Windows: set, Mac/Linux: export)
+set SECRET_KEY=any-long-random-string-for-this-one-command
+set DEBUG=True
+python manage.py migrate
+python manage.py seed            # the 8 starter categories
 python manage.py createsuperuser
 python manage.py shell -c "from accounts.models import User; User.objects.filter(email='YOU@EXAMPLE.COM').update(role='admin')"
-python manage.py seed   # adds the 8 starter categories (no demo users or products)
 ```
- Log in on the site with that email to reach the admin dashboard.
+This writes straight to your live database. Close the window afterwards so the secret is not kept in your terminal.
+Log in on the site with that email to reach the admin pages.
 
-## 5. Frontend on Vercel
-New Project, same repo, then:
+## 5. Netlify (frontend)
+Add new site, Import from GitHub, then:
 
 | Setting | Value |
 |---|---|
-| Root directory | `frontend` |
-| Framework | Vite |
+| Base directory | `frontend` |
 | Build command | `npm run build` |
-| Output directory | `dist` |
-| Environment variable `VITE_API_URL` | `https://zippkart-api.onrender.com/api` |
+| Publish directory | `frontend/dist` |
+| Environment variable `VITE_API_URL` | `https://zippkart-api.onrender.com/api` (ends with `/api`) |
 
-Because this is a single-page app, add a rewrite so refreshing `/orders` or `/product/5` does not give a 404.
-Create `frontend/vercel.json` (already included in this project):
-```
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
-```
-On Netlify use a file `frontend/public/_redirects` with: `/*  /index.html  200` (also included).
+`frontend/netlify.toml` already makes refreshing deep links like `/orders` work.
+After the first deploy copy your Netlify address, put it in `CORS_ORIGINS` on Render and let Render redeploy.
+You can rename the site under Site settings, Change site name (for example `zippkart` gives `zippkart.netlify.app`).
 
-After the first deploy, copy the Vercel address into `CORS_ORIGINS` on the backend and redeploy the backend.
+## 6. Stop the free server from sleeping (UptimeRobot)
+Render's free server sleeps after 15 minutes without visitors and takes up to a minute to wake. A monitor that opens your health page every 5 minutes keeps it awake.
+1. uptimerobot.com, free account, **Add New Monitor**.
+2. Type: HTTP(s). URL: `https://zippkart-api.onrender.com/api/health/`. Interval: 5 minutes.
+3. Done. It also emails you when the site is down.
 
-## 6. Your own domain (optional)
-- Buy a domain, add it in Vercel (frontend) and as a custom domain on Render (backend, for example `api.yourdomain.com`).
-- Then update: `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` (backend domain) and `CORS_ORIGINS` (frontend domain), and `VITE_API_URL` on Vercel. Redeploy both.
+Render's free plan has about 750 hours a month, enough for one service all month. If you later add a second Render service, they share those hours.
+This is a workaround for a portfolio or demo. When real customers depend on the site, move the Render service to a paid plan (about $7 a month).
+If the server does sleep anyway, the site shows "The server is waking up" after 4 seconds so visitors know to wait.
 
-## 7. Check the live site (10 minutes)
+## 7. Your own domain (optional)
+Add it in Netlify (frontend) and Render (backend, like `api.yourdomain.com`). Then update `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `CORS_ORIGINS` and `VITE_API_URL`, and redeploy both.
+
+## 8. Check the live site (10 minutes)
 1. `/api/health/` shows ok.
 2. Register a customer, a seller and a delivery partner (approve them from the admin pages).
-3. Seller adds a product with 6 photos. Confirm the photo address starts with `res.cloudinary.com`.
-4. Place a COD order, then run it through confirm, pickup, ship, deliver. Open the invoice.
-5. Open `/django-admin/` and check it has styling.
+3. Seller adds a product with 6 photos. The photo address should start with `res.cloudinary.com`.
+4. Place a COD order and run it through confirm, pickup, ship, deliver. Open the invoice.
+5. Open `/django-admin/`. It must have styling.
 6. Refresh a deep page like `/orders`. It must not give a 404.
+7. Wait 20 minutes without opening the site, then open it. With UptimeRobot it should still load fast.
 
 ## Security already built in
 When `DEBUG=False` the backend: redirects http to https, sets HSTS, secure cookies, no-sniff and no-framing headers, allows only your frontend in CORS, limits requests (300/min visitors, 600/min users, 20/min on login, 30/min on coupon checks), limits uploads to 5 MB real images, and serves a health check. `python manage.py check --deploy` shows no warnings.
@@ -100,4 +117,4 @@ To restore: `pg_restore --clean --no-owner -d "$DATABASE_URL" zippkart-backup.du
 Photos are safe in Cloudinary.
 
 ## Updating the live site later
-Push to GitHub. Render and Vercel rebuild by themselves. Migrations run on start.
+Push to GitHub. Render and Netlify rebuild by themselves. Migrations run on start.

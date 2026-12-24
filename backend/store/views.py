@@ -4,6 +4,7 @@ from django.core.files.storage import default_storage
 from decimal import Decimal, InvalidOperation
 
 from django.db import connection
+from django.utils import timezone
 from django.db.models import Avg, Count, Exists, F, Min, OuterRef, ProtectedError, Q, Sum
 from django.shortcuts import get_object_or_404
 from PIL import Image
@@ -19,7 +20,7 @@ from accounts.models import User
 from accounts.serializers import UserSerializer
 
 from . import serializers as s
-from .models import Address, Banner, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
+from .models import Address, Banner, Question, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer, IsDeliveryPartner
 from .services import (EARNED, assign_partner, commission_ledger, ledger_row, partner_cash, partner_deliver, partner_row,
                        partner_pickup, record_cash_deposit, record_refund, record_commission_payment, change_status, customer_cancel, customer_return, coupon_base, evaluate_coupon, find_coupon,
@@ -55,6 +56,9 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = s.ProductSerializer
     permission_classes = [AllowAny]
 
+    def get_serializer_class(self):
+        return s.ProductDetailSerializer if self.action == "retrieve" else s.ProductSerializer
+
     def get_queryset(self):
         qs = PRODUCTS.filter(is_active=True, seller__is_active=True, seller__seller_approved=True)
         p = self.request.query_params
@@ -64,6 +68,8 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(category_id=category)
         if (seller := p.get("seller", "")).isdigit():
             qs = qs.filter(seller_id=seller)
+        if ids := p.get("ids"):  # "recently viewed": ?ids=3,7,9 (at most 12 numbers)
+            qs = qs.filter(id__in=[int(i) for i in ids.split(",") if i.strip().isdigit()][:12])
         # price range and stock look at the options (variants) a customer can really buy
         buyable = Variant.objects.filter(product=OuterRef("pk"), is_active=True)
         for key, lookup in (("min_price", "price__gte"), ("max_price", "price__lte")):
@@ -108,6 +114,21 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
         review, created = Review.objects.update_or_create(
             product=product, user=request.user, defaults=data.validated_data)
         return Response(s.ReviewSerializer(review).data, status=201 if created else 200)
+
+    @action(detail=True, methods=["get", "post"], url_path="questions")
+    def questions(self, request, pk=None):
+        product = self._visible_product()
+        if request.method == "GET":
+            page = self.paginate_queryset(product.questions.select_related("user"))
+            return self.get_paginated_response(s.QuestionSerializer(page, many=True).data)
+        if not request.user.is_authenticated or request.user.role != "customer":
+            raise PermissionDenied("Log in as a customer to ask a question.")
+        if product.questions.filter(user=request.user, answer="").count() >= 3:
+            raise ValidationError({"detail": "You already have 3 questions waiting for an answer on this product."})
+        data = s.QuestionSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        question = Question.objects.create(product=product, user=request.user, text=data.validated_data["text"].strip())
+        return Response(s.QuestionSerializer(question).data, status=201)
 
     @action(detail=True, methods=["get"], url_path="my-review", permission_classes=[IsCustomer])
     def my_review(self, request, pk=None):
@@ -287,6 +308,31 @@ class AdminBannerViewSet(viewsets.ModelViewSet):
     serializer_class = s.BannerSerializer
     permission_classes = [IsAdminRole]
     pagination_class = None
+
+
+class SellerQuestionViewSet(viewsets.GenericViewSet):
+    """Questions on this seller's products. Unanswered ones come first."""
+    permission_classes = [IsApprovedSeller]
+    serializer_class = s.SellerQuestionSerializer
+
+    def get_queryset(self):
+        return Question.objects.filter(product__seller=self.request.user).select_related("user", "product").order_by("-id")
+
+    def list(self, request):
+        qs = list(self.get_queryset())
+        qs.sort(key=lambda q: (bool(q.answer), -q.id))  # waiting first, newest first
+        page = self.paginate_queryset(qs)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+    @action(detail=True, methods=["post"])
+    def answer(self, request, pk=None):
+        question = get_object_or_404(self.get_queryset(), pk=pk)
+        text = str(request.data.get("answer", "")).strip()
+        if not 2 <= len(text) <= 600:
+            raise ValidationError({"answer": "Write an answer of up to 600 characters."})
+        question.answer, question.answered_at = text, timezone.now()
+        question.save(update_fields=["answer", "answered_at"])
+        return Response(self.get_serializer(question).data)
 
 
 # ---------- seller ----------

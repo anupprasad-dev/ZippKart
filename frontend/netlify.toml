@@ -1,0 +1,9 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Single page app: every address must open index.html, or refreshing /orders gives a 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

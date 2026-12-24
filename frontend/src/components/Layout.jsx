@@ -7,7 +7,7 @@ import { useLoad } from "./ui.jsx";
 
 const DASH_LINKS = {
   delivery: [["/delivery", "My Deliveries"]],
-  seller: [["/seller/products", "My Products"], ["/seller/orders", "Orders"], ["/seller/coupons", "Coupons"], ["/seller/earnings", "Earnings"], ["/seller/shop", "Shop profile"]],
+  seller: [["/seller/products", "My Products"], ["/seller/orders", "Orders"], ["/seller/questions", "Questions"], ["/seller/coupons", "Coupons"], ["/seller/earnings", "Earnings"], ["/seller/shop", "Shop profile"]],
   admin: [["/admin", "Dashboard"], ["/admin/orders", "Orders"], ["/admin/products", "Products"], ["/admin/categories", "Categories"],
           ["/admin/users", "Users"], ["/admin/delivery", "Delivery"], ["/admin/commission", "Commission"], ["/admin/refunds", "Refunds"],
           ["/admin/coupons", "Coupons"], ["/admin/banners", "Banner"], ["/admin/reviews", "Reviews"]],

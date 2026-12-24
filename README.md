@@ -147,5 +147,18 @@ See `DEPLOY.md` for the full guide. In short: with `DEBUG=False` the backend ref
 - Seller products: Live / Hidden / Not live (needs photos) badge and clear stock warnings.
 - Home: coloured featured-category tiles.
 
+## Product page (full)
+- **Price**: selling price, optional MRP struck through and "% off" (also on product cards). Sellers set MRP per variant; it can never be lower than the price.
+- **Options**: each variant shows its own price and "Out of stock" / "N left".
+- **Delivery**: pincode box with a usual-time estimate (`SITE.deliveryDays` in `frontend/src/lib/site.js`). It is only a guide; the site does not check which pincodes are served.
+- **Seller card**: shop rating, product count, link to the shop.
+- **Key features and Specifications**: filled in by the seller on the product form (up to 8 features, 20 spec rows).
+- **Ratings summary** with a 5 to 1 star breakdown, then reviews.
+- **Questions and answers**: customers ask, the seller answers from Seller, Questions. Max 3 unanswered questions per customer per product.
+- **More from this shop, You may also like, Recently viewed** (the last one is kept in the browser only).
+
+## Free hosting setup
+Neon (database) + Render (backend) + Netlify (frontend) + Cloudinary (photos) + UptimeRobot (keeps the free Render server awake). Step by step in `DEPLOY.md`; `render.yaml` and `frontend/netlify.toml` are included. If the server is asleep anyway, the site shows a "server is waking up" notice after 4 seconds.
+
 ## Later phases
 All planned features are built. Deployment is the last step.

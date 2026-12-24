@@ -165,6 +165,12 @@ export const DiscountLine = ({ value, label = "Coupon discount" }) =>
     <p className="flex justify-between text-sm font-medium text-green-700"><span>{label}</span><span>− {money(value)}</span></p>
   ) : null;
 
+// The cheapest option with its printed price, so a card can show "₹799 ₹999 20% off".
+export function bestDeal(p) {
+  const v = [...p.variants].sort((a, b) => Number(a.price) - Number(b.price))[0];
+  return v && v.discount_percent > 0 ? { mrp: v.mrp, percent: v.discount_percent } : null;
+}
+
 export const priceFrom = (p) => (p.variants.length ? money(Math.min(...p.variants.map((v) => Number(v.price)))) : "Unavailable");
 
 // One product tile for the shop, the wishlist and the home page. The price sits on a marigold tag.
@@ -187,6 +193,7 @@ export function ProductCard({ p, heart }) {
             <span className="rounded-md rounded-tr-xl bg-accent px-2.5 py-1 font-display text-base font-extrabold">{priceFrom(p)}</span>
             <StockNote stock={stock} />
           </div>
+          {bestDeal(p) && <p className="text-xs"><s className="text-slate-400">{money(bestDeal(p).mrp)}</s> <b className="text-leaf">{bestDeal(p).percent}% off</b></p>}
         </Link>
       </div>
     </article>

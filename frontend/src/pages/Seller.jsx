@@ -5,7 +5,7 @@ import { useAuth } from "../auth.jsx";
 import { AddressText, date, DiscountLine, Empty, ErrorText, Image, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
 import { CouponManager } from "./Coupons.jsx";
 
-const blank = { name: "", price: "", stock: "" };
+const blank = { name: "", price: "", mrp: "", stock: "" };
 const MIN_PHOTOS = 6; // must match Product.MIN_IMAGES / MAX_IMAGES in the backend
 const MAX_PHOTOS = 10;
 
@@ -79,8 +79,10 @@ function ProductForm({ product, onDone, onCancel }) {
   const categories = useLoad("/seller/categories/").data || [];
   const [form, setForm] = useState(
     product
-      ? { ...product, images: product.images.map((i) => i.url), cover: (product.images.find((i) => i.is_cover) || product.images[0])?.url || "" }
-      : { name: "", description: "", category: "", is_active: true, images: [], cover: "", variants: [{ ...blank, name: "Default" }] }
+      ? { ...product, highlights: (product.highlights || []).join("\n"), specs: product.specs || [],
+          variants: product.variants.map((v) => ({ ...v, mrp: v.mrp || "" })),
+          images: product.images.map((i) => i.url), cover: (product.images.find((i) => i.is_cover) || product.images[0])?.url || "" }
+      : { name: "", description: "", highlights: "", specs: [], category: "", is_active: true, images: [], cover: "", variants: [{ ...blank, name: "Default" }] }
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -97,10 +99,11 @@ function ProductForm({ product, onDone, onCancel }) {
     }
     setBusy(true);
     try {
-      const { id, name, description, category, is_active, variants, images, cover } = form;
+      const { id, name, description, category, is_active, images, cover } = form;
+      const variants = form.variants.map((v) => ({ ...v, mrp: v.mrp === "" ? null : v.mrp }));
       await api(id ? `/seller/products/${id}/` : "/seller/products/", {
         method: id ? "PATCH" : "POST",
-        body: { name, description, category, is_active, variants, images, cover },
+        body: { name, description, highlights: form.highlights.split("\n"), specs: form.specs, category, is_active, variants, images, cover },
       });
       onDone();
     } catch (err) {
@@ -123,14 +126,33 @@ function ProductForm({ product, onDone, onCancel }) {
         </p>
       )}
       <textarea className="input" rows="3" placeholder="Description" value={form.description} onChange={(e) => set("description", e.target.value)} />
+      <label className="block space-y-1">
+        <span className="text-sm font-semibold">Key features <span className="font-normal text-slate-500">(one per line, up to 8)</span></span>
+        <textarea className="input" rows="4" placeholder={"6.1 inch display\nOne year warranty"} value={form.highlights}
+          onChange={(e) => set("highlights", e.target.value.split("\n").slice(0, 8).join("\n"))} />
+      </label>
+      <div className="space-y-2">
+        <p className="text-sm font-semibold">Specifications <span className="font-normal text-slate-500">(for example Material: Cotton)</span></p>
+        {form.specs.map((row, i) => (
+          <div key={i} className="grid grid-cols-[1fr_2fr_auto] gap-2">
+            <input className="input" placeholder="Name" aria-label="Specification name" maxLength="40" value={row.key}
+              onChange={(e) => set("specs", form.specs.map((r, x) => (x === i ? { ...r, key: e.target.value } : r)))} />
+            <input className="input" placeholder="Value" aria-label="Specification value" maxLength="200" value={row.value}
+              onChange={(e) => set("specs", form.specs.map((r, x) => (x === i ? { ...r, value: e.target.value } : r)))} />
+            <button type="button" className="btn-light" aria-label="Remove specification" onClick={() => set("specs", form.specs.filter((_, x) => x !== i))}>✕</button>
+          </div>
+        ))}
+        {form.specs.length < 20 && <button type="button" className="btn-light" onClick={() => set("specs", [...form.specs, { key: "", value: "" }])}>+ Add specification</button>}
+      </div>
       <PhotoPicker images={form.images} cover={form.cover} visible={form.is_active}
         onChange={(images, cover) => { setError(""); setForm((f) => ({ ...f, images, cover })); }} />
-      <p className="text-sm font-semibold">Variants (size / colour / storage)</p>
+      <p className="text-sm font-semibold">Variants (size / colour / storage) <span className="font-normal text-slate-500">MRP is optional. When it is higher than the price, customers see the discount.</span></p>
       {form.variants.map((v, i) => (
-        <div key={v.id || `new-${i}`} className="grid grid-cols-[2fr_1fr_1fr_auto] gap-2">
-          <input className="input" placeholder="Name" required value={v.name} onChange={(e) => setVariant(i, "name", e.target.value)} />
-          <input className="input" type="number" min="1" step="0.01" placeholder="Price" required value={v.price} onChange={(e) => setVariant(i, "price", e.target.value)} />
-          <input className="input" type="number" min="0" placeholder="Stock" required value={v.stock} onChange={(e) => setVariant(i, "stock", e.target.value)} />
+        <div key={v.id || `new-${i}`} className="grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+          <input className="input col-span-2 sm:col-span-1" placeholder="Name" aria-label="Variant name" required value={v.name} onChange={(e) => setVariant(i, "name", e.target.value)} />
+          <input className="input" type="number" min="1" step="0.01" placeholder="Price" aria-label="Selling price" required value={v.price} onChange={(e) => setVariant(i, "price", e.target.value)} />
+          <input className="input" type="number" min="1" step="0.01" placeholder="MRP" aria-label="MRP (optional)" value={v.mrp} onChange={(e) => setVariant(i, "mrp", e.target.value)} />
+          <input className="input" type="number" min="0" placeholder="Stock" aria-label="Stock" required value={v.stock} onChange={(e) => setVariant(i, "stock", e.target.value)} />
           <button type="button" className="btn-light" aria-label="Remove variant" disabled={form.variants.length === 1}
             onClick={() => set("variants", form.variants.filter((_, x) => x !== i))}>✕</button>
         </div>
@@ -318,6 +340,42 @@ export function SellerShop() {
           <button className="btn">Save profile</button>
         </form>
       )}
+    </Page>
+  );
+}
+
+export function SellerQuestions() {
+  const [page, setPage] = useState(1);
+  const state = useLoad(`/seller/questions/?page=${page}`);
+  const [error, setError] = useState("");
+  const answer = async (e, q) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await api(`/seller/questions/${q.id}/answer/`, { method: "POST", body: { answer: e.target.answer.value } });
+      state.reload();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  return (
+    <Page title="Customer questions" state={state}>
+      <p className="text-sm text-slate-600">Questions that customers ask on your product pages. Your answer is public, so keep it short and honest.</p>
+      <ErrorText>{error}</ErrorText>
+      {state.data?.results.length === 0 && <Empty>No questions yet. They will show here when a customer asks.</Empty>}
+      {state.data?.results.map((q) => (
+        <div key={q.id} className="card space-y-2">
+          <p className="text-sm text-slate-500"><Link className="font-semibold text-brand hover:underline" to={`/product/${q.product_id}`}>{q.product_name}</Link> · {q.user_name}</p>
+          <p className="font-semibold">{q.text}</p>
+          {q.answer ? <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">{q.answer}</p> : (
+            <form onSubmit={(e) => answer(e, q)} className="flex flex-wrap gap-2">
+              <input name="answer" className="input min-w-0 flex-1" maxLength="600" placeholder="Write your answer" aria-label={`Answer to: ${q.text}`} required />
+              <button className="btn">Answer</button>
+            </form>
+          )}
+        </div>
+      ))}
+      <Pager data={state.data} page={page} setPage={setPage} />
     </Page>
   );
 }

@@ -27,6 +27,8 @@ class Product(models.Model):
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
+    highlights = models.TextField(blank=True)  # up to 8 short lines, one per line ("Key features" on the product page)
+    specs = models.JSONField(default=list, blank=True)  # [{"key": "Material", "value": "Cotton"}, ...]
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -63,6 +65,8 @@ class Variant(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="variants")
     name = models.CharField(max_length=100, default="Default")
     price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(1)])
+    mrp = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
+                              help_text="Printed price. Shown struck through, with the % off")
     stock = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
 
@@ -184,6 +188,19 @@ class OrderItem(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2)
     quantity = models.PositiveIntegerField()
     commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+
+
+class Question(models.Model):
+    """A customer's question on a product page. The product's seller answers it, and everyone can read both."""
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="questions")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="questions")
+    text = models.CharField(max_length=300)
+    answer = models.CharField(max_length=600, blank=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
 
 
 class Banner(models.Model):

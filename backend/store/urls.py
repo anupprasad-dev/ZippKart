@@ -21,6 +21,7 @@ router.register("admin/delivery/deposits", views.AdminCashDepositViewSet, basena
 router.register("admin/refunds", views.AdminRefundViewSet, basename="admin-refund")
 router.register("delivery/parts", views.DeliveryPartViewSet, basename="delivery-part")
 router.register("admin/reviews", views.AdminReviewViewSet, basename="admin-review")
+router.register("seller/questions", views.SellerQuestionViewSet, basename="seller-question")
 router.register("admin/banners", views.AdminBannerViewSet, basename="admin-banner")
 router.register("admin/orders", views.AdminOrderViewSet, basename="admin-order")
 

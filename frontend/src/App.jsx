@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth.jsx";
 import { DashLayout, StoreLayout } from "./components/Layout.jsx";
@@ -14,7 +15,7 @@ import Invoice from "./pages/Invoice.jsx";
 import { About, Help, Privacy, Returns, Terms } from "./pages/Info.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import Shop from "./pages/Shop.jsx";
-import { SellerCoupons, SellerEarnings, SellerOrders, SellerProducts, SellerShop } from "./pages/Seller.jsx";
+import { SellerCoupons, SellerEarnings, SellerOrders, SellerProducts, SellerQuestions, SellerShop } from "./pages/Seller.jsx";
 
 // This only controls what is shown. The real permission check is in the Django API.
 function Only({ role, children }) {
@@ -29,7 +30,7 @@ function Only({ role, children }) {
 
 const SHOP_ROUTES = [["/cart", "customer", <Cart />], ["/wishlist", "customer", <Wishlist />], ["/checkout", "customer", <Checkout />], ["/orders", "customer", <Orders />], ["/orders/:partId/invoice", "customer", <Invoice />]];
 const DASH_ROUTES = [
-  ["/seller/products", "seller", <SellerProducts />], ["/seller/orders", "seller", <SellerOrders />], ["/seller/coupons", "seller", <SellerCoupons />], ["/seller/earnings", "seller", <SellerEarnings />], ["/seller/shop", "seller", <SellerShop />],
+  ["/seller/products", "seller", <SellerProducts />], ["/seller/orders", "seller", <SellerOrders />], ["/seller/coupons", "seller", <SellerCoupons />], ["/seller/earnings", "seller", <SellerEarnings />], ["/seller/shop", "seller", <SellerShop />], ["/seller/questions", "seller", <SellerQuestions />],
   ["/admin", "admin", <AdminDashboard />], ["/admin/users", "admin", <AdminUsers />], ["/admin/categories", "admin", <AdminCategories />],
   ["/admin/products", "admin", <AdminProducts />], ["/admin/commission", "admin", <AdminCommission />], ["/admin/delivery", "admin", <AdminDelivery />],
   ["/delivery", "delivery", <Delivery />], ["/admin/coupons", "admin", <AdminCoupons />], ["/admin/reviews", "admin", <AdminReviews />],
@@ -37,8 +38,26 @@ const DASH_ROUTES = [
 ];
 const guarded = ([path, role, page]) => <Route key={path} path={path} element={<Only role={role}>{page}</Only>} />;
 
+// Shown only when a request takes longer than 4 seconds, which happens when the free server wakes from sleep.
+function SlowServerNotice() {
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    const on = (e) => setPending((n) => Math.max(0, n + (e.detail ? 1 : -1)));
+    window.addEventListener("zk-slow", on);
+    return () => window.removeEventListener("zk-slow", on);
+  }, []);
+  if (!pending) return null;
+  return (
+    <div role="status" className="fixed inset-x-0 top-0 z-50 bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-900 shadow">
+      The server is waking up. This can take up to a minute the first time. Please wait.
+    </div>
+  );
+}
+
 export default function App() {
   return (
+    <>
+    <SlowServerNotice />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -56,5 +75,6 @@ export default function App() {
       <Route element={<DashLayout />}>{DASH_ROUTES.map(guarded)}</Route>
       <Route element={<StoreLayout />}><Route path="*" element={<NotFound />} /></Route>
     </Routes>
+    </>
   );
 }

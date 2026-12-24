@@ -868,3 +868,68 @@ class FlowTests(APITestCase):
         self.assertEqual(self.client.get(url).status_code, 404)  # someone else's bill
         self.login(self.sellers[1])
         self.assertEqual(self.client.get(url).status_code, 403)
+
+    # ---------- product page: MRP, highlights, specs, questions, recently viewed ----------
+    def product_payload(self, **extra):
+        base = {"name": "Phone", "description": "d", "category": Category.objects.get().id, "is_active": False,
+                "variants": [{"name": "128 GB", "price": "900", "mrp": "1000", "stock": 3}]}
+        base.update(extra)
+        return base
+
+    def test_mrp_discount_highlights_and_specs(self):
+        self.login(self.sellers[0])
+        res = self.client.post("/api/seller/products/", self.product_payload(
+            highlights=["  6.1 inch display ", "", "Two year warranty"],
+            specs=[{"key": "Colour", "value": "Black"}, {"key": " ", "value": "x"}]), format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["variants"][0]["discount_percent"], 10)
+        self.assertEqual(res.data["highlights"], ["6.1 inch display", "Two year warranty"])
+        self.assertEqual(res.data["specs"], [{"key": "Colour", "value": "Black"}])  # empty rows are dropped
+        bad = self.product_payload(variants=[{"name": "x", "price": "900", "mrp": "800", "stock": 1}])
+        self.assertEqual(self.client.post("/api/seller/products/", bad, format="json").status_code, 400)  # MRP below price
+        self.assertEqual(self.client.post("/api/seller/products/", self.product_payload(highlights=["a"] * 9), format="json").status_code, 400)
+        self.assertEqual(self.client.post("/api/seller/products/", self.product_payload(specs=[{"key": "k", "value": "v"}] * 21), format="json").status_code, 400)
+        no_mrp = self.client.post("/api/seller/products/", self.product_payload(variants=[{"name": "y", "price": "50", "stock": 1}]), format="json")
+        self.assertEqual(no_mrp.data["variants"][0]["discount_percent"], 0)
+
+    def test_product_detail_has_rating_breakdown_and_question_count(self):
+        product = self.sellers[0].products.get()
+        Review.objects.create(product=product, user=self.customer, rating=4)
+        data = self.client.get(f"/api/products/{product.id}/").data
+        self.assertEqual(data["rating_breakdown"], {"5": 0, "4": 1, "3": 0, "2": 0, "1": 0})
+        self.assertEqual(data["question_count"], 0)
+        self.assertNotIn("rating_breakdown", self.client.get("/api/products/").data["results"][0])  # list stays light
+
+    def test_questions_ask_answer_and_limits(self):
+        product = self.sellers[0].products.get()
+        url = f"/api/products/{product.id}/questions/"
+        self.assertEqual(self.client.post(url, {"text": "Is it washable?"}).status_code, 403)  # visitors cannot ask
+        self.login(self.customer)
+        self.assertEqual(self.client.post(url, {"text": "hi"}).status_code, 400)  # too short
+        for n in range(3):
+            self.assertEqual(self.client.post(url, {"text": f"Question number {n} here"}).status_code, 201)
+        self.assertEqual(self.client.post(url, {"text": "One more question"}).status_code, 400)  # 3 waiting is the limit
+        self.client.force_authenticate(None)
+        listed = self.client.get(url).data
+        self.assertEqual(listed["count"], 3)
+        self.assertNotIn("email", str(listed))
+        qid = listed["results"][0]["id"]
+        self.login(self.sellers[1])  # another seller cannot answer
+        self.assertEqual(self.client.post(f"/api/seller/questions/{qid}/answer/", {"answer": "Yes it is"}).status_code, 404)
+        self.login(self.sellers[0])
+        self.assertEqual(self.client.get("/api/seller/questions/").data["count"], 3)
+        self.assertEqual(self.client.post(f"/api/seller/questions/{qid}/answer/", {"answer": ""}).status_code, 400)
+        ok = self.client.post(f"/api/seller/questions/{qid}/answer/", {"answer": "Yes, machine washable."})
+        self.assertEqual(ok.status_code, 200, ok.data)
+        self.assertEqual(self.client.get("/api/seller/questions/").data["results"][-1]["id"], qid)  # answered ones go last
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(url).data["results"][0]["answer"], "Yes, machine washable.")
+        self.login(self.customer)  # answered question frees one place
+        self.assertEqual(self.client.post(url, {"text": "Another fresh question"}).status_code, 201)
+
+    def test_recently_viewed_ids_filter(self):
+        a = self.sellers[0].products.get()
+        b = self.sellers[1].products.get()
+        got = {p["id"] for p in self.client.get(f"/api/products/?ids={b.id},999,abc").data["results"]}
+        self.assertEqual(got, {b.id})
+        self.assertNotIn(a.id, got)

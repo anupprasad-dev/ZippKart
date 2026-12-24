@@ -6,13 +6,13 @@ from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
-from django.db.models import Avg
+from django.db.models import Avg, Count
 from rest_framework import serializers
 
 from .services import return_window_open, seller_blocker
 from accounts.models import User
 
-from .models import Address, Banner, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, OrderItem, Product, ProductImage, Review, SellerOrder, Variant
+from .models import Address, Banner, Question, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, OrderItem, Product, ProductImage, Review, SellerOrder, Variant
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -23,10 +23,20 @@ class CategorySerializer(serializers.ModelSerializer):
 
 class VariantSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(required=False)
+    mrp = serializers.DecimalField(max_digits=10, decimal_places=2, required=False, allow_null=True, min_value=1)
+    discount_percent = serializers.SerializerMethodField()
 
     class Meta:
         model = Variant
-        fields = ["id", "name", "price", "stock"]
+        fields = ["id", "name", "price", "mrp", "discount_percent", "stock"]
+
+    def get_discount_percent(self, v):
+        return round((v.mrp - v.price) * 100 / v.mrp) if v.mrp and v.mrp > v.price else 0
+
+    def validate(self, data):
+        if data.get("mrp") is not None and data.get("price") is not None and data["mrp"] < data["price"]:
+            raise serializers.ValidationError({"mrp": "MRP cannot be lower than the selling price."})
+        return data
 
 
 class ProductImageSerializer(serializers.ModelSerializer):
@@ -65,11 +75,15 @@ class ProductSerializer(serializers.ModelSerializer):
     shop_name = serializers.CharField(source="seller.shop_name", read_only=True)
     avg_rating = serializers.SerializerMethodField()
     review_count = serializers.SerializerMethodField()
+    highlights = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
-        fields = ["id", "name", "description", "image_url", "images", "category", "category_name",
+        fields = ["id", "name", "description", "highlights", "specs", "image_url", "images", "category", "category_name",
                   "seller_id", "shop_name", "is_active", "avg_rating", "review_count", "variants"]
+
+    def get_highlights(self, product):
+        return [line for line in product.highlights.splitlines() if line.strip()]
 
     def get_images(self, product):
         # the cover comes first, so the product page opens on the photo the seller chose
@@ -94,15 +108,63 @@ class ProductSerializer(serializers.ModelSerializer):
         return VariantSerializer([v for v in product.variants.all() if v.is_active], many=True).data
 
 
+class ProductDetailSerializer(ProductSerializer):
+    """The product page: the list fields plus how the ratings are spread and how many questions there are."""
+    rating_breakdown = serializers.SerializerMethodField()
+    question_count = serializers.SerializerMethodField()
+
+    class Meta(ProductSerializer.Meta):
+        fields = ProductSerializer.Meta.fields + ["rating_breakdown", "question_count"]
+
+    def get_rating_breakdown(self, product):
+        counts = dict(product.reviews.values_list("rating").annotate(n=Count("id")))
+        return {str(star): counts.get(star, 0) for star in (5, 4, 3, 2, 1)}
+
+    def get_question_count(self, product):
+        return product.questions.count()
+
+
+class SpecSerializer(serializers.Serializer):
+    key = serializers.CharField(max_length=40, allow_blank=True)
+    value = serializers.CharField(max_length=200, allow_blank=True)
+
+
+class QuestionSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source="user.name", read_only=True)
+    text = serializers.CharField(max_length=300, min_length=5)
+
+    class Meta:
+        model = Question
+        fields = ["id", "text", "answer", "answered_at", "created_at", "user_name"]
+        read_only_fields = ["answer", "answered_at", "created_at"]
+
+
+class SellerQuestionSerializer(QuestionSerializer):
+    product_id = serializers.IntegerField(read_only=True)
+    product_name = serializers.CharField(source="product.name", read_only=True)
+
+    class Meta(QuestionSerializer.Meta):
+        fields = QuestionSerializer.Meta.fields + ["product_id", "product_name"]
+
+
 class ProductWriteSerializer(serializers.ModelSerializer):
     variants = VariantSerializer(many=True, allow_empty=False)
     images = serializers.ListField(child=serializers.URLField(max_length=500), required=False,
                                    max_length=Product.MAX_IMAGES, write_only=True)
     cover = serializers.URLField(max_length=500, required=False, allow_blank=True, write_only=True)
+    highlights = serializers.ListField(child=serializers.CharField(max_length=120, allow_blank=True), required=False, max_length=8,
+                                       write_only=True)
+    specs = SpecSerializer(many=True, required=False, max_length=20)
 
     class Meta:
         model = Product
-        fields = ["id", "name", "description", "category", "is_active", "variants", "images", "cover"]
+        fields = ["id", "name", "description", "highlights", "specs", "category", "is_active", "variants", "images", "cover"]
+
+    def validate_highlights(self, lines):
+        return "\n".join(line.strip() for line in lines if line.strip())
+
+    def validate_specs(self, rows):
+        return [{"key": r["key"].strip(), "value": r["value"].strip()} for r in rows if r["key"].strip() and r["value"].strip()]
 
     def validate_images(self, urls):
         if len(set(urls)) != len(urls):

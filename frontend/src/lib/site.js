@@ -7,6 +7,7 @@ export const SITE = {
   supportPhone: "+91 00000 00000",
   supportHours: "Mon to Sat, 10 am to 6 pm IST",
   address: "Bhubaneswar, Odisha, India",
+  deliveryDays: [3, 5], // the estimate shown on product pages
   returnDays: 7, // keep in step with SellerOrder.RETURN_DAYS in the backend
 };
 
