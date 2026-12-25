@@ -30,9 +30,11 @@ function useSubmit(action) {
 function AuthFrame({ title, intro, children }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <aside className="hidden flex-col justify-between bg-brand p-12 text-white lg:flex">
-        <Link to="/" className="text-white"><Wordmark size={38} /></Link>
-        <div className="space-y-6">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-brand p-12 text-white lg:flex">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-white/10" />
+        <span aria-hidden="true" className="pointer-events-none absolute -bottom-20 -left-16 size-64 rounded-full bg-accent/20" />
+        <Link to="/" className="relative text-white"><Wordmark size={38} /></Link>
+        <div className="relative space-y-6">
           <p className="max-w-md font-display text-5xl font-extrabold leading-[1.05]">Buy from independent sellers. Pay at your door.</p>
           <ul className="space-y-3 text-white/90">
             <li className="flex items-center gap-3"><CashIcon className="text-accent" />Cash on delivery on every order</li>
@@ -57,12 +59,22 @@ function AuthFrame({ title, intro, children }) {
   );
 }
 
-const Field = ({ label, ...props }) => (
-  <label className="block space-y-1.5 text-sm font-semibold">
-    {label}
-    <input className="input font-normal" {...props} />
-  </label>
-);
+function Field({ label, type, ...props }) {
+  const [shown, setShown] = useState(false);
+  const isPassword = type === "password";
+  return (
+    <label className="block space-y-1.5 text-sm font-semibold">
+      {label}
+      <span className="relative block">
+        <input className={`input font-normal ${isPassword ? "pr-16" : ""}`} type={isPassword && shown ? "text" : type} {...props} />
+        {isPassword && (
+          <button type="button" onClick={() => setShown(!shown)} aria-pressed={shown}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-brand hover:underline">{shown ? "Hide" : "Show"}</button>
+        )}
+      </span>
+    </label>
+  );
+}
 
 export function Login() {
   const { login } = useAuth();
@@ -80,7 +92,7 @@ export function Login() {
         <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
         <ErrorText>{error}</ErrorText>
-        <button className="btn w-full py-3" disabled={busy}>Login</button>
+        <button className="btn w-full py-3" disabled={busy}>{busy ? "Logging in…" : "Login"}</button>
         <p className="text-center text-sm text-slate-600">New to Zippkart? <Link className="font-bold text-brand" to="/register">Create an account</Link></p>
       </form>
     </AuthFrame>
@@ -111,7 +123,7 @@ export function Register() {
         <Field label="Email" name="email" type="email" autoComplete="email" required />
         <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={8} placeholder="At least 8 characters" required />
         <ErrorText>{error}</ErrorText>
-        <button className="btn w-full py-3" disabled={busy}>Create account</button>
+        <button className="btn w-full py-3" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
         <p className="text-center text-sm text-slate-600">Already have an account? <Link className="font-bold text-brand" to="/login">Login</Link></p>
       </form>
     </AuthFrame>

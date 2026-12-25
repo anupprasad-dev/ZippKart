@@ -12,6 +12,8 @@ export const ReturnIcon = make(<><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 
 export const StarIcon = make(<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z" />);
 export const TruckIcon = make(<><path d="M2 6h11v10H2zM13 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></>);
 export const CheckIcon = make(<path d="m5 12.5 4.5 4.5L19 7.5" />);
+export const HomeIcon = make(<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z" />);
+export const GridIcon = make(<><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></>);
 export const MenuIcon = make(<path d="M4 7h16M4 12h16M4 17h16" />);
 
 // The Zippkart mark: a zip pull on a violet tile.

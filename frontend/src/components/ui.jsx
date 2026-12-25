@@ -177,11 +177,12 @@ export const priceFrom = (p) => (p.variants.length ? money(Math.min(...p.variant
 export function ProductCard({ p, heart }) {
   const stock = p.variants.reduce((n, v) => n + v.stock, 0);
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white transition-colors hover:border-brand/50">
+    <article className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_14px_30px_-16px_rgba(83,38,217,0.45)] motion-reduce:transform-none">
       {heart && <div className="absolute right-3 top-3 z-[1]">{heart}</div>}
+      {bestDeal(p) && <span className="absolute left-3 top-3 z-[1] rounded-full bg-leaf px-2 py-0.5 text-[11px] font-extrabold text-white">{bestDeal(p).percent}% off</span>}
       <Link to={`/product/${p.id}`} className="block focus-visible:outline-offset-[-3px]">
         <div className="aspect-[4/5] bg-slate-50 p-3">
-          <Image src={p.image_url} alt={p.name} className="size-full" />
+          <Image src={p.image_url} alt={p.name} className="size-full transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none" />
         </div>
         <h2 className="line-clamp-2 min-h-[2.5rem] px-3.5 pt-3.5 text-[15px] font-semibold leading-tight">{p.name}</h2>
       </Link>

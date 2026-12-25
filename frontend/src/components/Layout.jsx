@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SITE } from "../lib/site.js";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
-import { BagIcon, BoxIcon, CashIcon, HeartIcon, Logo, ReturnIcon, SearchIcon, StarIcon, UserIcon } from "./icons.jsx";
+import { BagIcon, BoxIcon, CashIcon, GridIcon, HeartIcon, HomeIcon, Logo, ReturnIcon, SearchIcon, StarIcon, UserIcon } from "./icons.jsx";
 import { useLoad } from "./ui.jsx";
 
 const DASH_LINKS = {
@@ -49,6 +49,13 @@ function StoreHeader() {
   const navigate = useNavigate();
   const categories = useLoad("/categories/").data || [];
   const selected = params.get("category") || "";
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const search = (e) => {
     e.preventDefault();
@@ -58,7 +65,7 @@ function StoreHeader() {
   const label = "hidden lg:inline";
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className={`sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur transition-shadow ${scrolled ? "shadow-[0_6px_20px_-12px_rgba(29,21,53,0.35)]" : ""}`}>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <Link to="/" aria-label="Zippkart home"><Wordmark /></Link>
         <form onSubmit={search} className="order-last flex w-full items-center rounded-full border border-slate-200 bg-slate-50 pl-4 focus-within:border-brand focus-within:bg-white sm:order-none sm:mx-4 sm:w-auto sm:flex-1">
@@ -138,6 +145,44 @@ function Footer() {
   );
 }
 
+// Phone-only bar with the five places a shopper goes most. Hidden on pages that have their own bottom bar.
+function BottomNav() {
+  const { user, cartCount } = useAuth();
+  const { pathname } = useLocation();
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState(false);
+  const categories = useLoad("/categories/").data || [];
+  useEffect(() => { setOpen(false); }, [pathname, params]);
+  if (user && user.role !== "customer") return null;
+  if (pathname.startsWith("/product/") || pathname.startsWith("/checkout") || pathname.startsWith("/invoice")) return null;
+  const item = ({ isActive }) => `relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? "text-brand" : "text-slate-500"}`;
+  return (
+    <>
+      {open && (
+        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-label="Categories">
+          <button className="absolute inset-0 bg-ink/50" aria-label="Close categories" onClick={() => setOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[70vh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-8">
+            <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-lg font-extrabold">Shop by category</h2><button className="text-2xl leading-none text-slate-500" onClick={() => setOpen(false)} aria-label="Close">×</button></div>
+            <div className="grid grid-cols-2 gap-2">
+              <Link to="/" className="rounded-xl bg-brand-soft px-4 py-3 text-sm font-bold text-brand">All products</Link>
+              {categories.map((c) => <Link key={c.id} to={`/?category=${c.id}`} className="rounded-xl bg-slate-50 px-4 py-3 text-sm font-semibold hover:bg-brand-soft">{c.name}</Link>)}
+            </div>
+          </div>
+        </div>
+      )}
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <NavLink to="/" end className={item}><HomeIcon /><span>Home</span></NavLink>
+        <button type="button" onClick={() => setOpen(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-slate-500"><GridIcon /><span>Categories</span></button>
+        <NavLink to={user ? "/wishlist" : "/login"} className={item}><HeartIcon /><span>Wishlist</span></NavLink>
+        <NavLink to={user ? "/cart" : "/login"} className={item}>
+          <span className="relative"><BagIcon />{cartCount > 0 && <span className="absolute -right-2.5 -top-1.5 grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-extrabold text-ink">{cartCount}</span>}</span><span>Cart</span>
+        </NavLink>
+        <NavLink to={user ? "/orders" : "/login"} className={item}><UserIcon /><span>{user ? "Orders" : "Login"}</span></NavLink>
+      </nav>
+    </>
+  );
+}
+
 export function StoreLayout() {
   const { search } = useLocation();
   return (
@@ -146,6 +191,8 @@ export function StoreLayout() {
       <StoreHeader key={search} />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6"><Outlet /></main>
       <Footer />
+      <BottomNav />
+      <div className="h-16 md:hidden" aria-hidden="true" />
     </div>
   );
 }

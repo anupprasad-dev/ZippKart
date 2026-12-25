@@ -2,7 +2,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { CashIcon, ReturnIcon, StarIcon } from "../components/icons.jsx";
 import { Filters, activeFilters } from "../components/Filters.jsx";
-import { Empty, GridSkeleton, Heart, Image, Page, Pager, priceFrom, ProductCard, useLoad } from "../components/ui.jsx";
+import { bestDeal, Empty, GridSkeleton, Heart, Image, Page, Pager, priceFrom, ProductCard, useLoad } from "../components/ui.jsx";
 import { SearchIcon } from "../components/icons.jsx";
 import { useTitle } from "../lib/site.js";
 
@@ -56,7 +56,8 @@ function Hero({ products }) {
 const TILE = ["bg-brand-soft text-brand", "bg-amber-100 text-amber-900", "bg-emerald-100 text-emerald-900", "bg-rose-100 text-rose-900"];
 
 function FeaturedCategories({ categories }) {
-  const featured = categories.filter((c) => c.is_featured);
+  // The admin's picks come first; other categories fill the grid up to eight tiles.
+  const featured = [...categories.filter((c) => c.is_featured), ...categories.filter((c) => !c.is_featured)].slice(0, 8);
   if (!featured.length) return null;
   return (
     <section aria-label="Shop by category" className="space-y-3">
@@ -68,6 +69,28 @@ function FeaturedCategories({ categories }) {
             <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-white/70 text-xl">{c.name[0]}</span>
             <span className="flex items-end justify-between gap-2"><span>{c.name}</span><span aria-hidden="true">›</span></span>
           </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// Products that have a printed price above the selling price, biggest saving first.
+function TopDeals({ products }) {
+  const { user, wishlist, toggleWishlist } = useAuth();
+  const navigate = useNavigate();
+  const deals = products.filter(bestDeal).sort((a, b) => bestDeal(b).percent - bestDeal(a).percent).slice(0, 4);
+  if (deals.length < 2) return null;
+  return (
+    <section aria-label="Top deals" className="space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="text-xl font-bold sm:text-2xl">Top deals</h2>
+        <a href="#products" className="text-sm font-semibold text-brand hover:underline">See all products</a>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+        {deals.map((p) => (
+          <ProductCard key={p.id} p={p}
+            heart={(!user || user.role === "customer") && <Heart on={wishlist.includes(p.id)} onClick={async () => (await toggleWishlist(p.id)) || navigate("/login")} />} />
         ))}
       </div>
     </section>
@@ -105,6 +128,7 @@ export default function Home() {
     <div className="space-y-8">
       {!browsing && state.data && <Hero products={state.data.results} />}
       {!browsing && <FeaturedCategories categories={categories} />}
+      {!browsing && state.data && <TopDeals products={state.data.results} />}
       <div id="products" className="grid scroll-mt-32 items-start gap-6 lg:grid-cols-[14.5rem_1fr]">
         <Filters params={params} update={update} clear={clearFilters} />
         <div className="min-w-0">

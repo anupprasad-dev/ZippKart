@@ -118,3 +118,8 @@ Photos are safe in Cloudinary.
 
 ## Updating the live site later
 Push to GitHub. Render and Netlify rebuild by themselves. Migrations run on start.
+
+## After deploy: share-preview image
+
+In `frontend/index.html` the `og:image` and `twitter:image` tags use `/og-image.png`. Social sites (WhatsApp, LinkedIn, X) need the full address, so change both to
+`https://YOUR-SITE.netlify.app/og-image.png`, then push. Same for `og:url` if present.
