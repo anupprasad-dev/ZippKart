@@ -324,6 +324,15 @@ class ReviewSerializer(serializers.ModelSerializer):
         extra_kwargs = {"rating": {"min_value": 1, "max_value": 5}}
 
 
+class MyReviewSerializer(ReviewSerializer):
+    product_id = serializers.IntegerField(read_only=True)
+    product_name = serializers.CharField(source="product.name", read_only=True)
+    image_url = serializers.CharField(source="product.image_url", read_only=True)
+
+    class Meta(ReviewSerializer.Meta):
+        fields = ReviewSerializer.Meta.fields + ["product_id", "product_name", "image_url"]
+
+
 class AdminReviewSerializer(ReviewSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
 

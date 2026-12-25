@@ -79,6 +79,7 @@ function StoreHeader() {
             <>
               <NavLink to="/wishlist" end className={action}><HeartIcon /><span className={label}>Wishlist</span></NavLink>
               <NavLink to="/orders" end className={action}><BoxIcon /><span className={label}>My Orders</span></NavLink>
+              <NavLink to="/account" className={action}><UserIcon /><span className={label}>Account</span></NavLink>
               <NavLink to="/cart" end className={action} aria-label={cartCount > 0 ? `Cart (${cartCount})` : "Cart"}>
                 <BagIcon /><span className={label}>Cart</span>
                 {cartCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-extrabold text-ink">{cartCount}</span>}
@@ -177,7 +178,7 @@ function BottomNav() {
         <NavLink to={user ? "/cart" : "/login"} className={item}>
           <span className="relative"><BagIcon />{cartCount > 0 && <span className="absolute -right-2.5 -top-1.5 grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-extrabold text-ink">{cartCount}</span>}</span><span>Cart</span>
         </NavLink>
-        <NavLink to={user ? "/orders" : "/login"} className={item}><UserIcon /><span>{user ? "Orders" : "Login"}</span></NavLink>
+        <NavLink to={user ? "/account" : "/login"} className={item}><UserIcon /><span>{user ? "Account" : "Login"}</span></NavLink>
       </nav>
     </>
   );

@@ -30,6 +30,7 @@ class User(AbstractUser):
     shop_name = models.CharField(max_length=100, blank=True)
     seller_approved = models.BooleanField(default=False)
     shop_description = models.CharField(max_length=500, blank=True)
+    phone = models.CharField(max_length=10, blank=True)  # the person's own mobile, optional
     gstin = models.CharField(max_length=15, blank=True)  # optional; printed on the seller's invoices
 
     USERNAME_FIELD = "email"

@@ -630,3 +630,12 @@ class DeliverySummary(APIView):
         waiting = SellerOrder.objects.filter(delivery_partner=request.user, status__in=["confirmed", "shipped"],
                                              cash_collected_at__isnull=True).count()
         return Response({**partner_row(request.user.id), "active": waiting})
+
+
+class MyReviewsView(generics.ListAPIView):
+    """Every review the signed-in customer has written."""
+    serializer_class = s.MyReviewSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return self.request.user.reviews.select_related("product").order_by("-id")

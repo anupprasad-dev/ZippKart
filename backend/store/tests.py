@@ -7,7 +7,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import (Refund, Category, CommissionPayment, Coupon, CouponUse, Order, OrderItem, Product, ProductImage,
+from .models import (Review, Refund, Category, CommissionPayment, Coupon, CouponUse, Order, OrderItem, Product, ProductImage,
                      Review, SellerOrder, Variant)
 
 
@@ -124,6 +124,41 @@ class FlowTests(APITestCase):
         history = next(p for p in mine["parts"] if p["id"] == a["id"])["history"]
         self.assertEqual([h["status"] for h in history], ["placed", "cancelled"])
         self.assertTrue(all(h["at"] for h in history))
+
+    def test_profile_edit_email_needs_password_and_password_change(self):
+        self.login(self.customer)
+        me = "/api/auth/me/"
+        res = self.client.patch(me, {"name": "New Name", "phone": "9876543210"}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["phone"], "9876543210")
+        self.assertEqual(self.client.patch(me, {"phone": "12345"}, format="json").status_code, 400)
+        # a new email needs the current password
+        self.assertEqual(self.client.patch(me, {"email": "new@x.com"}, format="json").status_code, 400)
+        self.assertEqual(self.client.patch(me, {"email": "new@x.com", "current_password": "wrong"}, format="json").status_code, 400)
+        User.objects.create_user("taken@x.com", "pass-Word-123", name="T")
+        self.assertEqual(self.client.patch(me, {"email": "Taken@x.com", "current_password": "pass-Word-123"}, format="json").status_code, 400)
+        ok = self.client.patch(me, {"email": "New@X.com", "current_password": "pass-Word-123"}, format="json")
+        self.assertEqual((ok.status_code, ok.data["email"]), (200, "new@x.com"))
+        # role can never be changed here
+        self.client.patch(me, {"role": "admin"}, format="json")
+        self.assertEqual(self.client.get(me).data["role"], "customer")
+        # password change
+        pw = "/api/auth/password/"
+        self.assertEqual(self.client.post(pw, {"current_password": "bad", "new_password": "Brand-new-pass-77"}, format="json").status_code, 400)
+        self.assertEqual(self.client.post(pw, {"current_password": "pass-Word-123", "new_password": "123"}, format="json").status_code, 400)
+        self.assertEqual(self.client.post(pw, {"current_password": "pass-Word-123", "new_password": "Brand-new-pass-77"}, format="json").status_code, 200)
+        self.assertTrue(User.objects.get(email="new@x.com").check_password("Brand-new-pass-77"))
+
+    def test_my_reviews_lists_only_mine(self):
+        self.login(self.customer)
+        pid = Product.objects.first().id
+        Review.objects.create(product_id=pid, user=self.customer, rating=4, comment="nice")
+        other = User.objects.create_user("o2@x.com", "pass-Word-123", name="O")
+        Review.objects.create(product_id=pid, user=other, rating=1)
+        res = self.client.get("/api/reviews/mine/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual([r["comment"] for r in res.data], ["nice"])
+        self.assertIn("product_name", res.data[0])
 
     def test_customer_cannot_touch_other_customers_order(self):
         part = self.order().data["parts"][0]

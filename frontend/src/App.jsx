@@ -8,6 +8,7 @@ import Cart from "./pages/Cart.jsx";
 import Delivery from "./pages/Delivery.jsx";
 import Checkout from "./pages/Checkout.jsx";
 import Home from "./pages/Home.jsx";
+import Account from "./pages/Account.jsx";
 import Orders from "./pages/Orders.jsx";
 import ProductPage from "./pages/ProductPage.jsx";
 import Wishlist from "./pages/Wishlist.jsx";
@@ -28,7 +29,7 @@ function Only({ role, children }) {
   return children;
 }
 
-const SHOP_ROUTES = [["/cart", "customer", <Cart />], ["/wishlist", "customer", <Wishlist />], ["/checkout", "customer", <Checkout />], ["/orders", "customer", <Orders />], ["/orders/:partId/invoice", "customer", <Invoice />]];
+const SHOP_ROUTES = [["/cart", "customer", <Cart />], ["/wishlist", "customer", <Wishlist />], ["/checkout", "customer", <Checkout />], ["/orders", "customer", <Orders />], ["/account/*", "customer", <Account />], ["/orders/:partId/invoice", "customer", <Invoice />]];
 const DASH_ROUTES = [
   ["/seller/products", "seller", <SellerProducts />], ["/seller/orders", "seller", <SellerOrders />], ["/seller/coupons", "seller", <SellerCoupons />], ["/seller/earnings", "seller", <SellerEarnings />], ["/seller/shop", "seller", <SellerShop />], ["/seller/questions", "seller", <SellerQuestions />],
   ["/admin", "admin", <AdminDashboard />], ["/admin/users", "admin", <AdminUsers />], ["/admin/categories", "admin", <AdminCategories />],
