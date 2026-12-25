@@ -116,6 +116,15 @@ class FlowTests(APITestCase):
         SellerOrder.objects.filter(id=b["id"]).update(status="shipped")
         self.assertEqual(self.client.post(f"/api/orders/parts/{b['id']}/cancel/").status_code, 400)
 
+    def test_order_history_records_each_step_with_a_time(self):
+        a = self.order().data["parts"][0]
+        self.assertEqual([h["status"] for h in a["history"]], ["placed"])
+        self.client.post(f"/api/orders/parts/{a['id']}/cancel/")
+        mine = next(o for o in self.client.get("/api/orders/").data["results"] if any(p["id"] == a["id"] for p in o["parts"]))
+        history = next(p for p in mine["parts"] if p["id"] == a["id"])["history"]
+        self.assertEqual([h["status"] for h in history], ["placed", "cancelled"])
+        self.assertTrue(all(h["at"] for h in history))
+
     def test_customer_cannot_touch_other_customers_order(self):
         part = self.order().data["parts"][0]
         other = User.objects.create_user("o@x.com", "pass-Word-123", name="O")

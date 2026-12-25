@@ -262,11 +262,15 @@ class PartSerializer(serializers.ModelSerializer):
     delivery_partner_name = serializers.CharField(source="delivery_partner.name", read_only=True, default="")
     partner_delivered_at = serializers.DateTimeField(source="cash_collected_at", read_only=True)
     refund = serializers.SerializerMethodField()
+    history = serializers.SerializerMethodField()
 
     class Meta:
         model = SellerOrder
-        fields = ["id", "shop_name", "status", "subtotal", "discount", "items", "return_reason", "can_cancel", "can_return",
+        fields = ["id", "history", "shop_name", "status", "subtotal", "discount", "items", "return_reason", "can_cancel", "can_return",
                   "delivery_partner", "delivery_partner_name", "picked_up_at", "partner_delivered_at", "delivered_at", "refund"]
+
+    def get_history(self, part):
+        return [{"status": e.status, "at": e.created_at} for e in part.events.all()]
 
     def get_refund(self, part):
         refund = getattr(part, "refund", None)  # one-to-one: missing means no refund is due

@@ -179,6 +179,30 @@ class SellerOrder(models.Model):
     class Meta:
         ordering = ["-id"]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._logged_status = None if self._state.adding else self.status
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        # keep a dated history of every status, so "See all updates" can show real times
+        if self.status != self._logged_status:
+            last = self.events.order_by("-id").values_list("status", flat=True).first()
+            if last != self.status:  # saving the same status again is not a new step
+                SellerOrderEvent.objects.create(part=self, status=self.status)
+            self._logged_status = self.status
+
+
+class SellerOrderEvent(models.Model):
+    """One dated step in the life of an order part: placed, confirmed, shipped, ..."""
+
+    part = models.ForeignKey(SellerOrder, on_delete=models.CASCADE, related_name="events")
+    status = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
 
 class OrderItem(models.Model):
     seller_order = models.ForeignKey(SellerOrder, on_delete=models.CASCADE, related_name="items")

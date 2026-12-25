@@ -29,7 +29,7 @@ from .services import (EARNED, assign_partner, commission_ledger, ledger_row, pa
 PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_related("variants", "images")
             .annotate(avg_rating=Avg("reviews__rating"), review_count=Count("reviews", distinct=True))
             .order_by("-created_at", "-id"))  # annotate() drops Meta.ordering, so set it again for stable pages
-ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller", "parts__delivery_partner", "parts__refund")
+ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller", "parts__delivery_partner", "parts__refund", "parts__events")
 
 
 @api_view(["GET"])
