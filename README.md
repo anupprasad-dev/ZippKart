@@ -158,7 +158,7 @@ See `DEPLOY.md` for the full guide. In short: with `DEBUG=False` the backend ref
 - **More from this shop, You may also like, Recently viewed** (the last one is kept in the browser only).
 
 ## Free hosting setup
-Neon (database) + Render (backend) + Netlify (frontend) + Cloudinary (photos) + UptimeRobot (keeps the free Render server awake). Step by step in `DEPLOY.md`; `render.yaml` and `frontend/netlify.toml` are included. If the server is asleep anyway, the site shows a "server is waking up" notice after 4 seconds.
+Neon (database) + Render (backend) + Netlify (frontend) + Cloudinary (photos) + UptimeRobot (keeps the free Render server awake). Step by step in `DEPLOY.md`; `render.yaml` and `frontend/netlify.toml` are included. The site keeps recent shop data on the visitor's device and wakes the server as soon as it opens, so pages show up fast.
 
 ## Later phases
 All planned features are built. Deployment is the last step.

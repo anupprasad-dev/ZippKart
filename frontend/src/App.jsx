@@ -1,22 +1,27 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth.jsx";
 import { DashLayout, StoreLayout } from "./components/Layout.jsx";
-import { AdminBanner, AdminCategories, AdminCommission, AdminCoupons, AdminDashboard, AdminDelivery, AdminOrders, AdminProducts, AdminRefunds, AdminReviews, AdminUsers } from "./pages/Admin.jsx";
+const admin = (name) => lazy(() => import("./pages/Admin.jsx").then((m) => ({ default: m[name] })));
+const [AdminBanner, AdminCategories, AdminCommission, AdminCoupons, AdminDashboard, AdminDelivery, AdminOrders, AdminProducts, AdminRefunds, AdminReviews, AdminUsers] =
+  ["AdminBanner", "AdminCategories", "AdminCommission", "AdminCoupons", "AdminDashboard", "AdminDelivery", "AdminOrders", "AdminProducts", "AdminRefunds", "AdminReviews", "AdminUsers"].map(admin);
 import { Login, Register } from "./pages/AuthPages.jsx";
-import Cart from "./pages/Cart.jsx";
-import Delivery from "./pages/Delivery.jsx";
-import Checkout from "./pages/Checkout.jsx";
+const Cart = lazy(() => import("./pages/Cart.jsx"));
+const Delivery = lazy(() => import("./pages/Delivery.jsx"));
+const Checkout = lazy(() => import("./pages/Checkout.jsx"));
 import Home from "./pages/Home.jsx";
-import Account from "./pages/Account.jsx";
-import Orders from "./pages/Orders.jsx";
-import ProductPage from "./pages/ProductPage.jsx";
-import Wishlist from "./pages/Wishlist.jsx";
-import Invoice from "./pages/Invoice.jsx";
-import { About, Help, Privacy, Returns, Terms } from "./pages/Info.jsx";
-import NotFound from "./pages/NotFound.jsx";
-import Shop from "./pages/Shop.jsx";
-import { SellerCoupons, SellerEarnings, SellerOrders, SellerProducts, SellerQuestions, SellerShop } from "./pages/Seller.jsx";
+const Account = lazy(() => import("./pages/Account.jsx"));
+const Orders = lazy(() => import("./pages/Orders.jsx"));
+const ProductPage = lazy(() => import("./pages/ProductPage.jsx"));
+const Wishlist = lazy(() => import("./pages/Wishlist.jsx"));
+const Invoice = lazy(() => import("./pages/Invoice.jsx"));
+const info = (name) => lazy(() => import("./pages/Info.jsx").then((m) => ({ default: m[name] })));
+const [About, Help, Privacy, Returns, Terms] = ["About", "Help", "Privacy", "Returns", "Terms"].map(info);
+const NotFound = lazy(() => import("./pages/NotFound.jsx"));
+const Shop = lazy(() => import("./pages/Shop.jsx"));
+const seller = (name) => lazy(() => import("./pages/Seller.jsx").then((m) => ({ default: m[name] })));
+const [SellerCoupons, SellerEarnings, SellerOrders, SellerProducts, SellerQuestions, SellerShop] =
+  ["SellerCoupons", "SellerEarnings", "SellerOrders", "SellerProducts", "SellerQuestions", "SellerShop"].map(seller);
 
 // This only controls what is shown. The real permission check is in the Django API.
 function Only({ role, children }) {
@@ -39,26 +44,10 @@ const DASH_ROUTES = [
 ];
 const guarded = ([path, role, page]) => <Route key={path} path={path} element={<Only role={role}>{page}</Only>} />;
 
-// Shown only when a request takes longer than 4 seconds, which happens when the free server wakes from sleep.
-function SlowServerNotice() {
-  const [pending, setPending] = useState(0);
-  useEffect(() => {
-    const on = (e) => setPending((n) => Math.max(0, n + (e.detail ? 1 : -1)));
-    window.addEventListener("zk-slow", on);
-    return () => window.removeEventListener("zk-slow", on);
-  }, []);
-  if (!pending) return null;
-  return (
-    <div role="status" className="fixed inset-x-0 top-0 z-50 bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-900 shadow">
-      The server is waking up. This can take up to a minute the first time. Please wait.
-    </div>
-  );
-}
-
 export default function App() {
   return (
     <>
-    <SlowServerNotice />
+    <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -76,6 +65,7 @@ export default function App() {
       <Route element={<DashLayout />}>{DASH_ROUTES.map(guarded)}</Route>
       <Route element={<StoreLayout />}><Route path="*" element={<NotFound />} /></Route>
     </Routes>
+    </Suspense>
     </>
   );
 }

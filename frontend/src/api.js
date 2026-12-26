@@ -35,17 +35,44 @@ async function refresh() {
   return true;
 }
 
-export async function api(path, { method = "GET", body, retry = true } = {}) {
+// Shop data that is the same for everybody is kept on the device, so a returning visitor sees the page at once
+// while fresh data loads behind it. Nothing personal (cart, orders, profile) is ever stored here.
+const PUBLIC = /^\/(categories|banner|products|shops)\//;
+const KEEP_FOR = 24 * 60 * 60 * 1000;
+export function peek(path) {
+  if (!PUBLIC.test(path)) return null;
+  try {
+    const hit = JSON.parse(localStorage.getItem("zk_c:" + path) || "null");
+    return hit && Date.now() - hit.t < KEEP_FOR ? hit.data : null;
+  } catch { return null; }
+}
+function remember(path, data) {
+  if (!PUBLIC.test(path)) return;
+  try { localStorage.setItem("zk_c:" + path, JSON.stringify({ t: Date.now(), data })); }
+  catch { /* storage full or blocked: fine, we just skip the cache */ }
+}
+
+// Two parts of a page asking for the same thing at the same moment share one request.
+const inflight = new Map();
+export function api(path, options = {}) {
+  const { method = "GET", body } = options;
+  if (method !== "GET" || tokens.get()) return request(path, options);
+  if (!inflight.has(path)) {
+    inflight.set(path, request(path, options).then((data) => { remember(path, data); return data; }).finally(() => inflight.delete(path)));
+  }
+  return inflight.get(path);
+}
+
+// Wakes a sleeping free server as soon as the site opens, in parallel with the first page request.
+export const warmUp = () => { fetch(BASE.replace(/\/api\/?$/, "") + "/api/health/", { cache: "no-store" }).catch(() => {}); };
+
+async function request(path, { method = "GET", body, retry = true } = {}) {
   const headers = {};
   const access = tokens.get()?.access;
   if (access) headers.Authorization = `Bearer ${access}`;
   const isForm = body instanceof FormData;
   if (body && !isForm) headers["Content-Type"] = "application/json";
 
-  // A free host puts the server to sleep when nobody uses it. The first request then takes up to a minute.
-  // After 4 seconds we tell the person that the server is waking up, so they do not think the site is broken.
-  let announced = false;
-  const slow = setTimeout(() => { announced = true; window.dispatchEvent(new CustomEvent("zk-slow", { detail: true })); }, 4000);
   let res;
   try {
     res = await fetch(BASE + path, {
@@ -55,14 +82,11 @@ export async function api(path, { method = "GET", body, retry = true } = {}) {
     });
   } catch {
     throw new Error("Cannot reach the server. Check your internet and try again.");
-  } finally {
-    clearTimeout(slow);
-    if (announced) window.dispatchEvent(new CustomEvent("zk-slow", { detail: false }));
   }
 
   if (res.status === 401 && retry && tokens.get()) {
     await refresh();
-    return api(path, { method, body, retry: false });
+    return request(path, { method, body, retry: false });
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);

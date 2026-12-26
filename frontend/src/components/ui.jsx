@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api.js";
+import { api, peek } from "../api.js";
 import { HeartIcon } from "./icons.jsx";
 
 // Stock is shown only when it is running low. At LOW_STOCK or more we say nothing; at 0 we say "Out of stock".
@@ -16,18 +16,19 @@ export const money = (n) => "₹" + Number(n).toLocaleString("en-IN", { minimumF
 export const date = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export function useLoad(path) {
-  const [state, setState] = useState({ data: null, error: "" });
+  const [state, setState] = useState(() => ({ data: peek(path), error: "" }));
   const load = useCallback(
     () =>
       api(path)
         .then((data) => setState({ data, error: "" }))
-        .catch((e) => setState({ data: null, error: e.message })),
+        // if we already show saved data, a failed refresh should not wipe the page
+        .catch((e) => setState((old) => (old.data ? old : { data: null, error: e.message }))),
     [path]
   );
   useEffect(() => {
-    setState({ data: null, error: "" });
+    setState({ data: peek(path), error: "" });
     load();
-  }, [load]);
+  }, [load, path]);
   return { ...state, reload: load };
 }
 

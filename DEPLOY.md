@@ -90,7 +90,7 @@ Render's free server sleeps after 15 minutes without visitors and takes up to a 
 
 Render's free plan has about 750 hours a month, enough for one service all month. If you later add a second Render service, they share those hours.
 This is a workaround for a portfolio or demo. When real customers depend on the site, move the Render service to a paid plan (about $7 a month).
-If the server does sleep anyway, the site shows "The server is waking up" after 4 seconds so visitors know to wait.
+If the server does sleep anyway, the site starts waking it the moment a visitor opens it and shows saved shop data meanwhile.
 
 ## 7. Your own domain (optional)
 Add it in Netlify (frontend) and Render (backend, like `api.yourdomain.com`). Then update `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `CORS_ORIGINS` and `VITE_API_URL`, and redeploy both.
@@ -123,3 +123,15 @@ Push to GitHub. Render and Netlify rebuild by themselves. Migrations run on star
 
 In `frontend/index.html` the `og:image` and `twitter:image` tags use `/og-image.png`. Social sites (WhatsApp, LinkedIn, X) need the full address, so change both to
 `https://YOUR-SITE.netlify.app/og-image.png`, then push. Same for `og:url` if present.
+
+## Keeping the server awake (no "waking up" wait)
+
+Render's free plan puts the backend to sleep after 15 minutes without a visitor. The next visitor then waits about a minute.
+The site no longer shows a message about this. Instead, keep the server awake with ONE of these (both are free):
+
+1. **UptimeRobot** (best): New monitor, type HTTP(s), URL `https://YOUR-BACKEND.onrender.com/api/health/`, interval 5 minutes.
+2. **GitHub Actions**: already in this repo (`.github/workflows/keep-awake.yml`). In your GitHub repo go to
+   Settings > Secrets and variables > Actions > Variables > New repository variable, name `BACKEND_URL`,
+   value `https://YOUR-BACKEND.onrender.com`. It pings every 10 minutes. (GitHub can run it a few minutes late, so UptimeRobot is steadier.)
+
+Render gives 750 free hours a month, which is enough for one service awake all month.
