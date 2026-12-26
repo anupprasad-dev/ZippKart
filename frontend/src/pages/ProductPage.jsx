@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { SITE, useTitle } from "../lib/site.js";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { flyToCart } from "../lib/effects.js";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { useCallback, useEffect } from "react";
@@ -39,7 +40,8 @@ export default function ProductPage() {
     try {
       await api("/cart/", { method: "POST", body: { variant: variant.id, quantity: 1 } });
       await refreshCart();
-      buyNow ? navigate("/cart") : setMessage("Added to cart.");
+      if (buyNow) navigate("/cart");
+      else { setMessage("Added to cart."); flyToCart(document.querySelector("[data-fly-source] img")); }
     } catch (e) {
       setError(e.message);
     } finally {
@@ -235,7 +237,7 @@ function Gallery({ images, name }) {
   const shown = images[Math.min(index, images.length - 1)];
   return (
     <div className="min-w-0 space-y-2">{/* min-w-0: lets the thumbnail row scroll instead of widening the page */}
-      <Image src={shown.url} alt={`${name}, photo ${index + 1} of ${images.length}`} className="h-80 w-full rounded-2xl border border-slate-200 bg-white p-4 md:h-[30rem]" />
+      <div data-fly-source><Image src={shown.url} alt={`${name}, photo ${index + 1} of ${images.length}`} className="h-80 w-full rounded-2xl border border-slate-200 bg-white p-4 md:h-[30rem]" /></div>
       {images.length > 1 && (
         <div className="flex gap-2 overflow-x-auto p-1">
           {images.map((img, i) => (

@@ -80,9 +80,9 @@ function StoreHeader() {
           {user?.role === "customer" && (
             <>
               <NavLink to="/account" className={action}><UserIcon /><span className={label}>Account</span></NavLink>
-              <NavLink to="/cart" end className={action} aria-label={cartCount > 0 ? `Cart (${cartCount})` : "Cart"}>
+              <NavLink to="/cart" end data-cart-target className={action} aria-label={cartCount > 0 ? `Cart (${cartCount})` : "Cart"}>
                 <BagIcon /><span className={label}>Cart</span>
-                {cartCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-extrabold text-ink">{cartCount}</span>}
+                {cartCount > 0 && <span key={cartCount} className="zk-pop absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-extrabold text-ink">{cartCount}</span>}
               </NavLink>
             </>
           )}
@@ -175,7 +175,7 @@ function BottomNav() {
         <NavLink to="/" end className={item}><HomeIcon /><span>Home</span></NavLink>
         <button type="button" onClick={() => setOpen(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-slate-500"><GridIcon /><span>Categories</span></button>
         <NavLink to={user ? "/wishlist" : "/login"} className={item}><HeartIcon /><span>Wishlist</span></NavLink>
-        <NavLink to={user ? "/cart" : "/login"} className={item}>
+        <NavLink to={user ? "/cart" : "/login"} data-cart-target className={item}>
           <span className="relative"><BagIcon />{cartCount > 0 && <span className="absolute -right-2.5 -top-1.5 grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-extrabold text-ink">{cartCount}</span>}</span><span>Cart</span>
         </NavLink>
         <NavLink to={user ? "/account" : "/login"} className={item}><UserIcon /><span>{user ? "Account" : "Login"}</span></NavLink>

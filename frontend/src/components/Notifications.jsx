@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api.js";
+import { chime } from "../lib/effects.js";
 import { BellIcon } from "./icons.jsx";
 
 const ago = (d) => {
@@ -16,7 +17,9 @@ const ago = (d) => {
 export default function Notifications({ className = "", align = "right" }) {
   const [data, setData] = useState({ unread: 0, results: [] });
   const [open, setOpen] = useState(false);
+  const [ringing, setRinging] = useState(false);
   const box = useRef(null);
+  const lastUnread = useRef(null);
   const navigate = useNavigate();
 
   const load = useCallback(() => api("/notifications/").then(setData).catch(() => {}), []);
@@ -27,6 +30,17 @@ export default function Notifications({ className = "", align = "right" }) {
     document.addEventListener("visibilitychange", back);
     return () => { clearInterval(tick); document.removeEventListener("visibilitychange", back); };
   }, [load]);
+
+  // a new message arrives: the bell swings, sound waves spread on both sides, and a soft chime plays
+  useEffect(() => {
+    const before = lastUnread.current;
+    lastUnread.current = data.unread;
+    if (before === null || data.unread <= before) return;
+    setRinging(true);
+    chime();
+    const stop = setTimeout(() => setRinging(false), 1800);
+    return () => clearTimeout(stop);
+  }, [data.unread]);
 
   useEffect(() => {
     if (!open) return;
@@ -49,7 +63,10 @@ export default function Notifications({ className = "", align = "right" }) {
       <button type="button" onClick={() => { setOpen(!open); if (!open) load(); }} aria-expanded={open} aria-haspopup="true"
         aria-label={data.unread ? `Notifications, ${data.unread} new` : "Notifications"}
         className="relative grid size-10 place-items-center rounded-full text-ink hover:bg-slate-100">
-        <BellIcon />
+        <span className={`relative grid place-items-center ${ringing ? "zk-ring" : ""}`}>
+          <BellIcon />
+          {ringing && <><span aria-hidden="true" className="zk-wave zk-wave-l" /><span aria-hidden="true" className="zk-wave zk-wave-r" /></>}
+        </span>
         {data.unread > 0 && <span className="absolute right-0.5 top-0.5 grid min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-extrabold text-white">{data.unread > 9 ? "9+" : data.unread}</span>}
       </button>
       {open && (
