@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, tokens } from "./api.js";
+import { ListSkeleton } from "./components/ui.jsx";
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -67,7 +68,7 @@ export function AuthProvider({ children }) {
     return loadUser();
   };
 
-  if (loading) return <p className="p-10 text-center">Loading...</p>;
+  if (loading) return <div className="mx-auto max-w-7xl p-4"><ListSkeleton /></div>;
   return (
     <AuthContext.Provider value={{ user, login, logout, loadUser, cartCount, refreshCart, wishlist, toggleWishlist }}>
       {children}

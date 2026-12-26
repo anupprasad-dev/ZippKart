@@ -10,13 +10,6 @@ export const tokens = {
 // page shows it at once while fresh data loads. Emptied on logout.
 const mem = new Map();
 
-// How many requests are running right now. The thin bar at the top of the page listens to this.
-let busy = 0;
-const listeners = new Set();
-const bump = (n) => { busy += n; listeners.forEach((f) => f()); };
-export const busyStore = { subscribe: (f) => (listeners.add(f), () => listeners.delete(f)), get: () => busy };
-export const startBusy = () => bump(1);
-export const endBusy = () => bump(-1);
 
 function errorText(data) {
   if (!data) return "Something went wrong. Please try again.";
@@ -88,7 +81,6 @@ async function request(path, { method = "GET", body, retry = true } = {}) {
   if (body && !isForm) headers["Content-Type"] = "application/json";
 
   let res;
-  bump(1);
   try {
     res = await fetch(BASE + path, {
       method,
@@ -97,8 +89,6 @@ async function request(path, { method = "GET", body, retry = true } = {}) {
     });
   } catch {
     throw new Error("Cannot reach the server. Check your internet and try again.");
-  } finally {
-    bump(-1);
   }
 
   if (res.status === 401 && retry && tokens.get()) {

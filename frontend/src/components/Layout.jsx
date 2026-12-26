@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Pending } from "./Loading.jsx";
 import Notifications from "./Notifications.jsx";
 import { SITE } from "../lib/site.js";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { BagIcon, BoxIcon, CashIcon, GridIcon, HeartIcon, HomeIcon, Logo, ReturnIcon, SearchIcon, StarIcon, UserIcon } from "./icons.jsx";
-import { useLoad } from "./ui.jsx";
+import { ListSkeleton, useLoad } from "./ui.jsx";
 
 const DASH_LINKS = {
   delivery: [["/delivery", "My Deliveries"]],
@@ -218,7 +217,7 @@ export function StoreLayout() {
     <div className="flex min-h-screen flex-col">
       <Announcement />
       <StoreHeader key={search} />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6"><Suspense fallback={<Pending />}><Outlet /></Suspense></main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6"><Suspense fallback={<ListSkeleton />}><Outlet /></Suspense></main>
       <Footer />
       <BottomNav />
       <div className="h-16 md:hidden" aria-hidden="true" />
@@ -256,7 +255,7 @@ export function DashLayout() {
           <button className="btn-light w-full" onClick={() => { navigate("/"); logout(); }}>Logout</button>
         </div>
       </aside>
-      <main className="min-w-0 px-4 py-6 lg:px-8"><div className="mx-auto max-w-5xl"><Suspense fallback={<Pending />}><Outlet /></Suspense></div></main>
+      <main className="min-w-0 px-4 py-6 lg:px-8"><div className="mx-auto max-w-5xl"><Suspense fallback={<ListSkeleton />}><Outlet /></Suspense></div></main>
     </div>
   );
 }

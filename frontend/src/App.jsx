@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { useAuth } from "./auth.jsx";
-import { TopLoader } from "./components/Loading.jsx";
+import { ListSkeleton } from "./components/ui.jsx";
 import { DashLayout, StoreLayout } from "./components/Layout.jsx";
 const admin = (name) => lazy(() => import("./pages/Admin.jsx").then((m) => ({ default: m[name] })));
 const [AdminBanner, AdminCategories, AdminCommission, AdminCoupons, AdminDashboard, AdminDelivery, AdminOrders, AdminProducts, AdminRefunds, AdminReviews, AdminUsers] =
@@ -60,8 +60,7 @@ export default function App() {
   }, []);
   return (
     <>
-    <TopLoader />
-    <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
+        <Suspense fallback={<div className="mx-auto max-w-7xl p-4"><ListSkeleton /></div>}>
     <Routes>
       <Route element={<StoreLayout />}>
         <Route path="/" element={<Home />} />

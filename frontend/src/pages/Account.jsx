@@ -77,7 +77,7 @@ function Row({ label, value, name, type = "text", placeholder, needsPassword, hi
           <label className="sr-only" htmlFor={`f-${name}`}>{label}</label>
           <input id={`f-${name}`} name={name} type={type} defaultValue={value} placeholder={placeholder} required={name !== "phone"} className="input max-w-xs" autoFocus />
           {needsPassword && <input name="current_password" type="password" placeholder="Current password" aria-label="Current password" className="input max-w-xs" required />}
-          <button className="btn" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+          <button className="btn" disabled={busy}>Save</button>
           <button type="button" className="btn-light" onClick={() => { setEditing(false); setError(""); }}>Cancel</button>
           {hint && <p className="w-full text-xs text-slate-500">{hint}</p>}
           <div className="w-full"><ErrorText>{error}</ErrorText></div>
@@ -183,7 +183,7 @@ function Password() {
       <input name="new_password" type="password" autoComplete="new-password" placeholder="New password" aria-label="New password" className="input" required />
       <ErrorText>{error}</ErrorText>
       {done && <p role="status" className="text-sm font-semibold text-leaf">Password changed.</p>}
-      <button className="btn" disabled={busy}>{busy ? "Saving…" : "Change password"}</button>
+      <button className="btn" disabled={busy}>Change password</button>
     </form>
   );
 }

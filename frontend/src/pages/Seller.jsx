@@ -65,7 +65,7 @@ function PhotoPicker({ images, cover, visible, onChange }) {
       )}
       {room > 0 && (
         <label className={`btn-light cursor-pointer focus-within:outline-2 focus-within:outline-brand ${busy ? "pointer-events-none opacity-60" : ""}`}>
-          {busy ? "Uploading..." : images.length ? "+ Add more photos" : "+ Add photos"}
+          {images.length ? "+ Add more photos" : "+ Add photos"}
           <input type="file" multiple accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busy}
             onChange={(e) => { const files = Array.from(e.target.files); e.target.value = ""; add(files); }} />
         </label>
@@ -163,7 +163,7 @@ function ProductForm({ product, onDone, onCancel }) {
       </label>
       <ErrorText>{error}</ErrorText>
       <div className="flex gap-2">
-        <button className="btn" disabled={busy}>{busy ? "Please wait..." : "Save"}</button>
+        <button className="btn" disabled={busy}>Save</button>
         <button type="button" className="btn-light" onClick={onCancel}>Cancel</button>
       </div>
     </form>

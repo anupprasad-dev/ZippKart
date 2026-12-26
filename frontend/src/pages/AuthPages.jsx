@@ -92,7 +92,7 @@ function LoginForm({ onDone, switchMode }) {
       <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
       <Field label="Password" name="password" type="password" autoComplete="current-password" required />
       <ErrorText>{error}</ErrorText>
-      <button className="btn w-full py-3" disabled={busy}>{busy ? "Logging in…" : "Login"}</button>
+      <button className="btn w-full py-3" disabled={busy}>Login</button>
       <p className="text-center text-sm text-slate-600">New to Zippkart? <button type="button" className="font-bold text-brand hover:underline" onClick={() => switchMode("register")}>Create an account</button></p>
     </form>
   );
@@ -118,7 +118,7 @@ function RegisterForm({ onDone, switchMode, role, setRole }) {
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={8} placeholder="At least 8 characters" required />
       <ErrorText>{error}</ErrorText>
-      <button className="btn w-full py-3" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
+      <button className="btn w-full py-3" disabled={busy}>Create account</button>
       <p className="text-center text-sm text-slate-600">Already have an account? <button type="button" className="font-bold text-brand hover:underline" onClick={() => switchMode("login")}>Login</button></p>
     </form>
   );
