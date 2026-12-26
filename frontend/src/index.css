@@ -73,6 +73,10 @@
 .zk-burst b { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 9999px; background: #ef4444; animation: zk-spark 0.6s ease-out forwards; }
 .zk-burst b:nth-child(odd) { background: #fb923c; width: 4px; height: 4px; }
 @keyframes zk-spark { from { transform: rotate(var(--a)) translateY(-8px) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateY(-26px) scale(0.2); opacity: 0; } }
+@keyframes zk-shake { 0%,100% { transform: translateX(0); } 15% { transform: translateX(-12px); } 30% { transform: translateX(10px); } 45% { transform: translateX(-8px); } 60% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+.zk-shake { animation: zk-shake 0.45s ease-in-out; }
+.input[aria-invalid="true"] { border-color: #dc2626; background-color: #fef2f2; box-shadow: 0 0 0 3px rgb(220 38 38 / 0.15); }
+@media (prefers-reduced-motion: reduce) { .zk-shake { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .zk-heart-pop, .zk-ripple, .zk-burst b { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .zk-ring > svg, .zk-wave, .zk-pop { animation: none; } }
 

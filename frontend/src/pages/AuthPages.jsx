@@ -8,7 +8,7 @@ import { ErrorText } from "../components/ui.jsx";
 
 const HOME = { customer: "/", seller: "/seller/products", admin: "/admin", delivery: "/delivery" };
 
-function useSubmit(action) {
+function useSubmit(action, onFail) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = async (e) => {
@@ -19,16 +19,24 @@ function useSubmit(action) {
       await action(Object.fromEntries(new FormData(e.target)));
     } catch (err) {
       setError(err.message);
+      onFail?.();
     } finally {
       setBusy(false);
     }
   };
-  return { error, busy, submit };
+  return { error, busy, submit, clear: () => setError("") };
 }
 
 // Login and sign-up open as a popup over the shop, like on Flipkart: brand panel on the left, form on the right.
-function Modal({ onClose, title, intro, children }) {
+function Modal({ onClose, title, intro, shake, children }) {
   const box = useRef(null);
+  useEffect(() => { // wrong details: shake the box (restart the animation each time)
+    const el = box.current;
+    if (!shake || !el) return;
+    el.classList.remove("zk-shake");
+    void el.offsetWidth;
+    el.classList.add("zk-shake");
+  }, [shake]);
   useEffect(() => {
     const previous = document.activeElement;
     box.current?.querySelector("input")?.focus();
@@ -67,14 +75,14 @@ function Modal({ onClose, title, intro, children }) {
   );
 }
 
-function Field({ label, type, ...props }) {
+function Field({ label, type, invalid, ...props }) {
   const [shown, setShown] = useState(false);
   const isPassword = type === "password";
   return (
     <label className="block space-y-1.5 text-sm font-semibold">
       {label}
       <span className="relative block">
-        <input className={`input font-normal ${isPassword ? "pr-16" : ""}`} type={isPassword && shown ? "text" : type} {...props} />
+        <input aria-invalid={invalid || undefined} className={`input font-normal ${isPassword ? "pr-16" : ""}`} type={isPassword && shown ? "text" : type} {...props} />
         {isPassword && (
           <button type="button" onClick={() => setShown(!shown)} aria-pressed={shown}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-brand hover:underline">{shown ? "Hide" : "Show"}</button>
@@ -84,13 +92,13 @@ function Field({ label, type, ...props }) {
   );
 }
 
-function LoginForm({ onDone, switchMode }) {
+function LoginForm({ onDone, switchMode, onFail }) {
   const { login } = useAuth();
-  const { error, busy, submit } = useSubmit(async ({ email, password }) => onDone(await login(email, password)));
+  const { error, busy, submit, clear } = useSubmit(async ({ email, password }) => onDone(await login(email, password)), onFail);
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
-      <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+    <form onSubmit={submit} onInput={() => error && clear()} className="space-y-4">
+      <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" invalid={!!error} required />
+      <Field label="Password" name="password" type="password" autoComplete="current-password" invalid={!!error} required />
       <ErrorText>{error}</ErrorText>
       <button className="btn w-full py-3" disabled={busy}>Login</button>
       <p className="text-center text-sm text-slate-600">New to Zippkart? <button type="button" className="font-bold text-brand hover:underline" onClick={() => switchMode("register")}>Create an account</button></p>
@@ -98,12 +106,12 @@ function LoginForm({ onDone, switchMode }) {
   );
 }
 
-function RegisterForm({ onDone, switchMode, role, setRole }) {
+function RegisterForm({ onDone, switchMode, role, setRole, onFail }) {
   const { login } = useAuth();
   const { error, busy, submit } = useSubmit(async (form) => {
     await api("/auth/register/", { method: "POST", body: form });
     onDone(await login(form.email, form.password));
-  });
+  }, onFail);
   return (
     <form onSubmit={submit} className="space-y-4">
       <input type="hidden" name="role" value={role} />
@@ -133,6 +141,8 @@ function RegisterForm({ onDone, switchMode, role, setRole }) {
 export function AuthModal({ mode: first = "login", from, onClose }) {
   const [mode, setMode] = useState(first);
   const [role, setRole] = useState("customer");
+  const [fails, setFails] = useState(0);
+  const onFail = () => setFails((n) => n + 1);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const done = (user) => {
@@ -144,10 +154,10 @@ export function AuthModal({ mode: first = "login", from, onClose }) {
   };
   const login = mode === "login";
   return (
-    <Modal onClose={() => onClose(false)} key={mode}
+    <Modal onClose={() => onClose(false)} key={mode} shake={fails}
       title={login ? "Welcome back" : "Create your account"}
       intro={login ? "Log in to see your orders, cart and wishlist." : role === "seller" ? "Open your shop. An admin approves new sellers before products go live." : "Shop from independent sellers and pay in cash on delivery."}>
-      {login ? <LoginForm onDone={done} switchMode={setMode} /> : <RegisterForm onDone={done} switchMode={setMode} role={role} setRole={setRole} />}
+      {login ? <LoginForm onDone={done} switchMode={setMode} onFail={onFail} /> : <RegisterForm onDone={done} switchMode={setMode} role={role} setRole={setRole} onFail={onFail} />}
     </Modal>
   );
 }
