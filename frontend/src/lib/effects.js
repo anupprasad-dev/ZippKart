@@ -22,7 +22,7 @@ export function flyToCart(source) {
   const flyer = source.cloneNode(true);
   Object.assign(flyer.style, {
     position: "fixed", left: `${startX}px`, top: `${startY}px`, width: `${size}px`, height: `${size}px`, margin: 0, padding: 0,
-    objectFit: "contain", background: "#fff", borderRadius: "16px", boxShadow: "0 12px 30px rgba(216,27,96,.3)",
+    objectFit: "contain", background: "#fff", borderRadius: "16px", boxShadow: "0 12px 30px rgba(40,116,240,.3)",
     zIndex: 70, pointerEvents: "none", transformOrigin: "center",
   });
   flyer.setAttribute("aria-hidden", "true");

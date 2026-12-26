@@ -51,7 +51,7 @@ function Hero({ products }) {
 
 // Big category tiles chosen by the admin ("Show on home page" on the Categories page).
 // Full class names on purpose: Tailwind only keeps classes it can find as whole words.
-const TILE = ["bg-rose-50", "bg-amber-50", "bg-emerald-50", "bg-sky-50"];
+const TILE = ["bg-indigo-50", "bg-amber-50", "bg-emerald-50", "bg-sky-50"];
 
 function FeaturedCategories({ categories }) {
   // The admin's picks come first; other categories fill the grid up to eight tiles.

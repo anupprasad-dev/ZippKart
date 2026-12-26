@@ -7,13 +7,13 @@
   --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
 
   /* One brand colour (raspberry) on clean white. Ink (near black) is the strong button and the footer. */
-  --color-brand: #d81b60;
-  --color-brand-dark: #b0124c;
-  --color-brand-soft: #fff0f5;
-  --color-accent: #17161b;
-  --color-accent-dark: #000000;
-  --color-glow: #ff9db9;
-  --color-ink: #17161b;
+  --color-brand: #2874f0;
+  --color-brand-dark: #1c5bc4;
+  --color-brand-soft: #eef4ff;
+  --color-accent: #fb641b;
+  --color-accent-dark: #e0520f;
+  --color-glow: #9cc3ff;
+  --color-ink: #172337;
   --color-paper: #f7f7f9;
   --color-leaf: #0b7a4b;
 
@@ -27,7 +27,7 @@
   --color-slate-600: #50505d;
   --color-slate-700: #393944;
   --color-slate-800: #26262e;
-  --color-slate-900: #17161b;
+  --color-slate-900: #172337;
 }
 
 @layer base {
@@ -46,7 +46,7 @@
 
 @layer components {
   .btn { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-accent { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-accent { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-light { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50; }
   .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-ink focus:outline-2 focus:outline-brand/25; }
   .card { @apply rounded-xl border border-slate-200 bg-white p-4; }
