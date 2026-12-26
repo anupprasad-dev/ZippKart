@@ -37,7 +37,7 @@ export const ErrorText = ({ children }) =>
 
 // An empty screen explains itself and says what to do next. `action` is a link or button.
 export const Empty = ({ children, icon: Icon, action }) => (
-  <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-4 py-12 text-center text-slate-500">
+  <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white/60 px-4 py-12 text-center text-slate-500">
     {Icon && <span className="grid size-12 place-items-center rounded-full bg-brand-soft text-brand"><Icon width={24} height={24} /></span>}
     <p className="max-w-md">{children}</p>
     {action}
@@ -65,7 +65,7 @@ export function GridSkeleton({ count = 8 }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4" role="status" aria-label="Loading products">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div key={i} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <Bar className="aspect-[4/5] rounded-none" />
           <div className="space-y-2 p-3.5"><Bar className="h-4 w-4/5" /><Bar className="h-3 w-1/2" /><Bar className="h-6 w-1/3" /></div>
         </div>
@@ -174,28 +174,32 @@ export function bestDeal(p) {
 
 export const priceFrom = (p) => (p.variants.length ? money(Math.min(...p.variants.map((v) => Number(v.price)))) : "Unavailable");
 
-// One product tile for the shop, the wishlist and the home page. The price sits on a marigold tag.
+// One product tile for the shop, the wishlist and the home page: big photo, rating on the photo, then name and price.
 export function ProductCard({ p, heart }) {
   const stock = p.variants.reduce((n, v) => n + v.stock, 0);
+  const deal = bestDeal(p);
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_14px_30px_-16px_rgba(83,38,217,0.45)] motion-reduce:transform-none">
-      {heart && <div className="absolute right-3 top-3 z-[1]">{heart}</div>}
-      {bestDeal(p) && <span className="absolute left-3 top-3 z-[1] rounded-full bg-leaf px-2 py-0.5 text-[11px] font-extrabold text-white">{bestDeal(p).percent}% off</span>}
-      <Link to={`/product/${p.id}`} className="block focus-visible:outline-offset-[-3px]">
-        <div className="aspect-[4/5] bg-slate-50 p-3">
-          <Image src={p.image_url} alt={p.name} className="size-full transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none" />
+    <article className="group relative overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 transition duration-200 hover:shadow-[0_16px_34px_-18px_rgba(23,22,27,0.45)] hover:ring-slate-300">
+      {heart && <div className="absolute right-2.5 top-2.5 z-[1]">{heart}</div>}
+      <Link to={`/product/${p.id}`} className="relative block focus-visible:outline-offset-[-3px]">
+        <div className="aspect-[4/5] bg-slate-100">
+          <Image src={p.image_url} alt={p.name} className="size-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none" />
         </div>
-        <h2 className="line-clamp-2 min-h-[2.5rem] px-3.5 pt-3.5 text-[15px] font-semibold leading-tight">{p.name}</h2>
+        {p.review_count > 0 && (
+          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-md bg-white/95 px-1.5 py-0.5 text-xs font-bold shadow-sm" aria-label={`${p.avg_rating} out of 5 stars, ${p.review_count} reviews`}>
+            {p.avg_rating} <span className="text-amber-500">★</span><span className="font-medium text-slate-400">| {p.review_count}</span>
+          </span>
+        )}
       </Link>
-      <div className="space-y-1 px-3.5 pb-3.5 pt-1">
-        <p className="truncate text-xs text-slate-500">by <Link to={`/shop/${p.seller_id}`} className="font-medium hover:text-brand hover:underline">{p.shop_name}</Link></p>
-        <Link to={`/product/${p.id}`} tabIndex={-1} className="block space-y-1">
-          <Stars value={p.avg_rating} count={p.review_count} />
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <span className="rounded-md rounded-tr-xl bg-accent px-2.5 py-1 font-display text-base font-extrabold">{priceFrom(p)}</span>
-            <StockNote stock={stock} />
-          </div>
-          {bestDeal(p) && <p className="text-xs"><s className="text-slate-400">{money(bestDeal(p).mrp)}</s> <b className="text-leaf">{bestDeal(p).percent}% off</b></p>}
+      <div className="space-y-1 p-3">
+        <p className="truncate text-xs font-semibold text-slate-500"><Link to={`/shop/${p.seller_id}`} className="hover:text-brand hover:underline">{p.shop_name}</Link></p>
+        <Link to={`/product/${p.id}`} className="block space-y-1.5">
+          <h2 className="line-clamp-1 text-sm font-medium text-slate-700">{p.name}</h2>
+          <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+            <b className="font-display text-base font-extrabold">{priceFrom(p)}</b>
+            {deal && <><s className="text-xs text-slate-400">{money(deal.mrp)}</s><span className="text-xs font-bold text-leaf">({deal.percent}% off)</span></>}
+          </p>
+          <StockNote stock={stock} />
         </Link>
       </div>
     </article>

@@ -78,7 +78,7 @@ export default function ProductPage() {
 
             {variant && (
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <p className="inline-block rounded-lg rounded-tr-3xl bg-accent px-4 py-1.5 font-display text-3xl font-extrabold">{money(variant.price)}</p>
+                <p className="font-display text-4xl font-extrabold tracking-tight">{money(variant.price)}</p>
                 {variant.discount_percent > 0 && (
                   <>
                     <s className="text-lg text-slate-400" aria-label={`Printed price ${money(variant.mrp)}`}>{money(variant.mrp)}</s>
@@ -115,9 +115,9 @@ export default function ProductPage() {
             <SellerCard sellerId={p.seller_id} />
 
             <ul className="grid grid-cols-3 gap-2 text-center text-xs font-semibold">
-              <li className="space-y-1 rounded-2xl border border-slate-200 bg-white px-2 py-3"><CashIcon className="mx-auto text-brand" />Cash on delivery</li>
-              <li className="space-y-1 rounded-2xl border border-slate-200 bg-white px-2 py-3"><ReturnIcon className="mx-auto text-brand" />{SITE.returnDays} day returns</li>
-              <li className="space-y-1 rounded-2xl border border-slate-200 bg-white px-2 py-3"><TruckIcon className="mx-auto text-brand" />Zippkart delivery partner</li>
+              <li className="space-y-1 rounded-xl border border-slate-200 bg-white px-2 py-3"><CashIcon className="mx-auto text-brand" />Cash on delivery</li>
+              <li className="space-y-1 rounded-xl border border-slate-200 bg-white px-2 py-3"><ReturnIcon className="mx-auto text-brand" />{SITE.returnDays} day returns</li>
+              <li className="space-y-1 rounded-xl border border-slate-200 bg-white px-2 py-3"><TruckIcon className="mx-auto text-brand" />Zippkart delivery partner</li>
             </ul>
             <p className="text-sm text-slate-600">Have a coupon? You can apply it at checkout.</p>
 
@@ -146,7 +146,7 @@ export default function ProductPage() {
           {p.specs.length > 0 && (
             <section className="space-y-2">
               <h2 className="text-2xl font-bold">Specifications</h2>
-              <dl className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white text-sm">
+              <dl className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white text-sm">
                 {p.specs.map((row, i) => (
                   <div key={i} className="grid grid-cols-[1fr_2fr] gap-3 px-4 py-2.5">
                     <dt className="font-semibold text-slate-500">{row.key}</dt>
@@ -195,7 +195,7 @@ function Delivery() {
     try { localStorage.setItem("zk_pin", pin); } catch { /* storage blocked */ }
   };
   return (
-    <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4" aria-label="Delivery">
+    <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4" aria-label="Delivery">
       <h2 className="flex items-center gap-2 font-bold"><TruckIcon className="text-brand" />Delivery</h2>
       <form onSubmit={check} className="flex gap-2">
         <input className="input max-w-44" inputMode="numeric" maxLength="6" placeholder="Pincode" aria-label="Delivery pincode" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
@@ -215,7 +215,7 @@ function SellerCard({ sellerId }) {
   const shop = useLoad(`/shops/${sellerId}/`).data;
   if (!shop) return null;
   return (
-    <section className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4" aria-label="Seller">
+    <section className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4" aria-label="Seller">
       <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand font-display text-xl font-extrabold text-white" aria-hidden="true">{shop.shop_name[0]?.toUpperCase()}</span>
       <div className="min-w-0 flex-1">
         <p className="text-xs text-slate-500">Sold by</p>
@@ -233,11 +233,11 @@ function SellerCard({ sellerId }) {
 // images[0] is the cover photo the seller chose, so the page opens on it.
 function Gallery({ images, name }) {
   const [index, setIndex] = useState(0);
-  if (!images.length) return <Image src="" alt={name} className="h-80 w-full rounded-2xl md:h-[30rem]" />;
+  if (!images.length) return <Image src="" alt={name} className="h-80 w-full rounded-xl md:h-[30rem]" />;
   const shown = images[Math.min(index, images.length - 1)];
   return (
     <div className="min-w-0 space-y-2">{/* min-w-0: lets the thumbnail row scroll instead of widening the page */}
-      <div data-fly-source><Image src={shown.url} alt={`${name}, photo ${index + 1} of ${images.length}`} className="h-80 w-full rounded-2xl border border-slate-200 bg-white p-4 md:h-[30rem]" /></div>
+      <div data-fly-source><Image src={shown.url} alt={`${name}, photo ${index + 1} of ${images.length}`} className="h-80 w-full rounded-xl border border-slate-200 bg-white p-4 md:h-[30rem]" /></div>
       {images.length > 1 && (
         <div className="flex gap-2 overflow-x-auto p-1">
           {images.map((img, i) => (
@@ -291,7 +291,7 @@ function Reviews({ product, onSaved }) {
     <section id="reviews" className="mt-12 max-w-3xl scroll-mt-40 space-y-4">
       <h2 className="text-2xl font-bold">Ratings and reviews</h2>
       {product.review_count > 0 && (
-        <div className="flex flex-wrap items-center gap-6 rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap items-center gap-6 rounded-xl border border-slate-200 bg-white p-4">
           <div className="text-center">
             <p className="font-display text-5xl font-extrabold">{product.avg_rating}<span className="text-2xl text-amber-500"> ★</span></p>
             <p className="text-sm text-slate-500">{product.review_count} {product.review_count === 1 ? "rating" : "ratings"}</p>
@@ -311,7 +311,7 @@ function Reviews({ product, onSaved }) {
         </div>
       )}
       {mine?.can_review && (
-        <form onSubmit={save} key={mine.review?.id || "new"} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+        <form onSubmit={save} key={mine.review?.id || "new"} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-sm font-semibold">{mine.review ? "Edit your review" : "Rate this product"}</p>
           <div className="flex gap-1" role="radiogroup" aria-label="Rating">
             {[1, 2, 3, 4, 5].map((n) => (

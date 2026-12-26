@@ -1,32 +1,33 @@
 @import "tailwindcss";
-@import "@fontsource-variable/figtree";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 @theme {
-  --font-sans: "Figtree Variable", system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Figtree Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
 
-  /* Zipp violet carries the brand, marigold is for the one thing we want noticed (prices, buy now). */
-  --color-brand: #5326d9;
-  --color-brand-dark: #3d17ad;
-  --color-brand-soft: #efeaff;
-  --color-accent: #ffb703;
-  --color-accent-dark: #e6a000;
-  --color-ink: #1d1535;
-  --color-paper: #f6f4fb;
+  /* One brand colour (raspberry) on clean white. Ink (near black) is the strong button and the footer. */
+  --color-brand: #d81b60;
+  --color-brand-dark: #b0124c;
+  --color-brand-soft: #fff0f5;
+  --color-accent: #17161b;
+  --color-accent-dark: #000000;
+  --color-glow: #ff9db9;
+  --color-ink: #17161b;
+  --color-paper: #f7f7f9;
   --color-leaf: #0b7a4b;
 
-  /* neutrals tinted toward the brand violet, so every grey on every page belongs to the same family */
-  --color-slate-50: #f8f6fc;
-  --color-slate-100: #f0edf7;
-  --color-slate-200: #e3deef;
-  --color-slate-300: #cdc6de;
-  --color-slate-400: #9a91b3;
-  --color-slate-500: #6f6688;
-  --color-slate-600: #544b6c;
-  --color-slate-700: #3d3553;
-  --color-slate-800: #2a2340;
-  --color-slate-900: #1d1535;
+  /* neutral greys */
+  --color-slate-50: #f9f9fb;
+  --color-slate-100: #f1f1f4;
+  --color-slate-200: #e6e6eb;
+  --color-slate-300: #d0d0d8;
+  --color-slate-400: #9b9ba8;
+  --color-slate-500: #6c6c7a;
+  --color-slate-600: #50505d;
+  --color-slate-700: #393944;
+  --color-slate-800: #26262e;
+  --color-slate-900: #17161b;
 }
 
 @layer base {
@@ -38,17 +39,18 @@
   button:not(:disabled):active { transform: scale(0.98); }
   body { @apply bg-paper font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display tracking-tight; }
+  h1, h2 { letter-spacing: -0.025em; }
   :focus-visible { outline: 3px solid color-mix(in srgb, var(--color-brand) 55%, transparent); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 }
 
 @layer components {
-  .btn { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-accent { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-light { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50; }
-  .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-2 focus:outline-brand/25; }
-  .card { @apply rounded-2xl border border-slate-200 bg-white p-4; }
-  .chip { @apply shrink-0 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 transition-colors hover:border-brand hover:text-brand; }
+  .btn { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-accent { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-light { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50; }
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-ink focus:outline-2 focus:outline-brand/25; }
+  .card { @apply rounded-xl border border-slate-200 bg-white p-4; }
+  .chip { @apply shrink-0 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-ink hover:text-ink; }
   .chip[aria-pressed="true"] { @apply border-ink bg-ink text-white hover:text-white; }
 }
 

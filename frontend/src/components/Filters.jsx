@@ -27,7 +27,7 @@ export function Filters({ params, update, clear }) {
       <button type="button" className="btn-light w-full justify-between lg:hidden" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>Filters{count > 0 && ` (${count})`}</span><span aria-hidden="true">{open ? "−" : "+"}</span>
       </button>
-      <div className={`${open ? "mt-3" : "hidden"} space-y-6 rounded-2xl border border-slate-200 bg-white p-4 lg:mt-0 lg:block`}>
+      <div className={`${open ? "mt-3" : "hidden"} space-y-6 rounded-xl border border-slate-200 bg-white p-4 lg:mt-0 lg:block`}>
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-bold">Filters</h2>
           {count > 0 && <button type="button" className="text-sm font-semibold text-brand hover:underline" onClick={clear}>Clear all</button>}
@@ -49,7 +49,7 @@ export function Filters({ params, update, clear }) {
             {[["", "Any rating"], ["4", "4 stars and up"], ["3", "3 stars and up"]].map(([value, label]) => (
               <label key={value} className="flex cursor-pointer items-center gap-2 text-sm">
                 <input type="radio" name="rating" className="accent-brand" checked={rating === value} onChange={() => { setRating(value); update({ min_rating: value }); }} />
-                {value && <StarIcon width={14} height={14} className="text-accent" fill="currentColor" />}{label}
+                {value && <StarIcon width={14} height={14} className="text-amber-400" fill="currentColor" />}{label}
               </label>
             ))}
           </div>

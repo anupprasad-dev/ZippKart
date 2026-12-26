@@ -19,7 +19,7 @@ export default function Invoice() {
       {state.error && <ErrorText>{state.error}</ErrorText>}
       {!inv && !state.error && <ListSkeleton rows={2} />}
       {inv && (
-        <article className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 print:rounded-none print:border-0 print:p-0">
+        <article className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 sm:p-8 print:rounded-none print:border-0 print:p-0">
           <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
             <div>
               <p className="font-display text-2xl font-extrabold text-brand">{SITE.name}</p>

@@ -32,10 +32,10 @@ function Announcement() {
   if (!banner || seen || hidden === banner.id) return null;
   const close = () => { setHidden(banner.id); try { sessionStorage.setItem(key, "1"); } catch { /* private mode: it just returns next visit */ } };
   return (
-    <div className="bg-brand text-white" role="region" aria-label="Announcement">
+    <div className="bg-ink text-white" role="region" aria-label="Announcement">
       <div className="mx-auto flex max-w-7xl items-center justify-center gap-3 px-4 py-2 text-center text-sm font-semibold">
         <p>{banner.text}</p>
-        {banner.link_url && <Link to={banner.link_url} className="shrink-0 rounded-full bg-accent px-3 py-0.5 text-xs font-extrabold text-ink hover:brightness-95">{banner.link_label}</Link>}
+        {banner.link_url && <Link to={banner.link_url} className="shrink-0 rounded-full bg-white px-3 py-0.5 text-xs font-bold text-ink hover:bg-slate-100">{banner.link_label}</Link>}
         <button onClick={close} aria-label="Close announcement" className="ml-1 shrink-0 text-lg leading-none text-white/80 hover:text-white">×</button>
       </div>
     </div>
@@ -62,18 +62,18 @@ function StoreHeader() {
     e.preventDefault();
     navigate(text.trim() ? `/?search=${encodeURIComponent(text.trim())}` : "/");
   };
-  const action = "relative flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-brand";
+  const action = "relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-brand";
   const label = "hidden lg:inline";
 
   return (
     <header className={`sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur transition-shadow ${scrolled ? "shadow-[0_6px_20px_-12px_rgba(29,21,53,0.35)]" : ""}`}>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <Link to="/" aria-label="Zippkart home"><Wordmark /></Link>
-        <form onSubmit={search} className="order-last flex w-full items-center rounded-full border border-slate-200 bg-slate-50 pl-4 focus-within:border-brand focus-within:bg-white sm:order-none sm:mx-4 sm:w-auto sm:flex-1">
+        <form onSubmit={search} className="order-last flex w-full items-center rounded-lg border border-slate-200 bg-slate-100 pl-4 focus-within:border-brand focus-within:bg-white sm:order-none sm:mx-4 sm:w-auto sm:flex-1">
           <SearchIcon className="shrink-0 text-slate-400" />
           <input className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-slate-400" placeholder="Search for products and shops"
             value={text} onChange={(e) => setText(e.target.value)} aria-label="Search products" />
-          <button className="m-1 rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark">Search</button>
+          <button className="m-1 rounded-md bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark">Search</button>
         </form>
         <nav className="ml-auto flex items-center gap-1 sm:ml-0">
           {user && <Notifications />}
@@ -82,7 +82,7 @@ function StoreHeader() {
               <NavLink to="/account" className={action}><UserIcon /><span className={label}>Account</span></NavLink>
               <NavLink to="/cart" end data-cart-target className={action} aria-label={cartCount > 0 ? `Cart (${cartCount})` : "Cart"}>
                 <BagIcon /><span className={label}>Cart</span>
-                {cartCount > 0 && <span key={cartCount} className="zk-pop absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-extrabold text-ink">{cartCount}</span>}
+                {cartCount > 0 && <span key={cartCount} className="zk-pop absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-extrabold text-white">{cartCount}</span>}
               </NavLink>
             </>
           )}
@@ -97,10 +97,10 @@ function StoreHeader() {
         </nav>
       </div>
       <div className="border-t border-slate-100">
-        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 py-1.5 text-sm font-semibold">
+        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 text-sm font-semibold">
           {[{ id: "", name: "All products" }, ...categories].map((c) => (
             <Link key={c.id} to={c.id ? `/?category=${c.id}` : "/"}
-              className={`shrink-0 rounded-full px-3 py-1.5 ${selected === String(c.id) ? "bg-brand-soft text-brand" : "text-slate-600 hover:text-brand"}`}>
+              className={`shrink-0 border-b-2 px-3 py-2 ${selected === String(c.id) ? "border-brand text-brand" : "border-transparent text-slate-600 hover:text-ink"}`}>
               {c.name}
             </Link>
           ))}
@@ -122,14 +122,14 @@ function Footer() {
         </div>
         <div className="space-y-3 text-sm">
           <h2 className="font-display text-base font-bold text-white">Shopping with us</h2>
-          <p className={point}><CashIcon className="mt-0.5 shrink-0 text-accent" />Cash on delivery on every order. Nothing to pay online.</p>
-          <p className={point}><ReturnIcon className="mt-0.5 shrink-0 text-accent" />Return within 7 days of delivery. Your refund is paid back in cash or UPI.</p>
-          <p className={point}><StarIcon className="mt-0.5 shrink-0 text-accent" />Only people who received a product can review it.</p>
+          <p className={point}><CashIcon className="mt-0.5 shrink-0 text-glow" />Cash on delivery on every order. Nothing to pay online.</p>
+          <p className={point}><ReturnIcon className="mt-0.5 shrink-0 text-glow" />Return within 7 days of delivery. Your refund is paid back in cash or UPI.</p>
+          <p className={point}><StarIcon className="mt-0.5 shrink-0 text-glow" />Only people who received a product can review it.</p>
         </div>
         <div className="space-y-3 text-sm">
           <h2 className="font-display text-base font-bold text-white">Sell on Zippkart</h2>
           <p className="text-slate-400">Open your shop, add products with photos, make your own coupons and let our delivery partners pick up the orders.</p>
-          {!user && <Link to="/register" className="btn-accent">Become a seller</Link>}
+          {!user && <Link to="/register" className="btn-light">Become a seller</Link>}
         </div>
       </div>
       <div className="border-t border-white/10">
@@ -176,7 +176,7 @@ function BottomNav() {
         <button type="button" onClick={() => setOpen(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-slate-500"><GridIcon /><span>Categories</span></button>
         <NavLink to={user ? "/wishlist" : "/login"} className={item}><HeartIcon /><span>Wishlist</span></NavLink>
         <NavLink to={user ? "/cart" : "/login"} data-cart-target className={item}>
-          <span className="relative"><BagIcon />{cartCount > 0 && <span className="absolute -right-2.5 -top-1.5 grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-extrabold text-ink">{cartCount}</span>}</span><span>Cart</span>
+          <span className="relative"><BagIcon />{cartCount > 0 && <span className="absolute -right-2.5 -top-1.5 grid min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] font-extrabold text-white">{cartCount}</span>}</span><span>Cart</span>
         </NavLink>
         <NavLink to={user ? "/account" : "/login"} className={item}><UserIcon /><span>{user ? "Account" : "Login"}</span></NavLink>
       </nav>

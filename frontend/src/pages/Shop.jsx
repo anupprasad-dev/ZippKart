@@ -27,8 +27,8 @@ export default function Shop() {
   return (
     <div className="space-y-6">
       {s && (
-        <header className="flex flex-wrap items-center gap-4 rounded-3xl bg-brand-soft p-6 sm:p-8">
-          <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-brand font-display text-3xl font-extrabold text-white" aria-hidden="true">{s.shop_name[0]?.toUpperCase()}</span>
+        <header className="flex flex-wrap items-center gap-4 rounded-2xl bg-brand-soft p-6 sm:p-8">
+          <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-brand font-display text-3xl font-extrabold text-white" aria-hidden="true">{s.shop_name[0]?.toUpperCase()}</span>
           <div className="min-w-0 flex-1 space-y-1">
             <h1 className="text-3xl font-extrabold">{s.shop_name}</h1>
             {s.shop_description && <p className="max-w-2xl text-slate-700">{s.shop_description}</p>}

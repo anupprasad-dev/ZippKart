@@ -43,15 +43,15 @@ function Modal({ onClose, title, intro, children }) {
       <div ref={box} className="relative grid max-h-[94vh] w-full max-w-3xl overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl md:grid-cols-[0.85fr_1.15fr]">
         <aside className="relative hidden flex-col justify-between overflow-hidden bg-brand p-8 text-white md:flex">
           <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-white/10" />
-          <span aria-hidden="true" className="pointer-events-none absolute -bottom-16 -left-12 size-52 rounded-full bg-accent/20" />
+          <span aria-hidden="true" className="pointer-events-none absolute -bottom-16 -left-12 size-52 rounded-full bg-glow/25" />
           <div className="relative space-y-3">
             <Wordmark size={32} />
             <p className="pt-4 font-display text-3xl font-extrabold leading-tight">Buy from independent sellers. Pay at your door.</p>
           </div>
           <ul className="relative space-y-2.5 text-sm text-white/90">
-            <li className="flex items-center gap-3"><CashIcon className="text-accent" />Cash on delivery on every order</li>
-            <li className="flex items-center gap-3"><ReturnIcon className="text-accent" />7-day returns with a refund</li>
-            <li className="flex items-center gap-3"><StarIcon className="text-accent" />Reviews only from real buyers</li>
+            <li className="flex items-center gap-3"><CashIcon className="text-glow" />Cash on delivery on every order</li>
+            <li className="flex items-center gap-3"><ReturnIcon className="text-glow" />7-day returns with a refund</li>
+            <li className="flex items-center gap-3"><StarIcon className="text-glow" />Reviews only from real buyers</li>
           </ul>
         </aside>
         <div className="overflow-y-auto p-6 sm:p-8">

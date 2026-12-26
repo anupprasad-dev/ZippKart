@@ -16,11 +16,10 @@ const PERKS = [
 function Hero({ products }) {
   const { user } = useAuth();
   const tags = products.filter((p) => p.image_url).slice(0, 4);
-  const tilt = ["sm:-rotate-3", "sm:rotate-2", "sm:rotate-3", "sm:-rotate-2"];
   return (
-    <section className="grid items-center gap-8 overflow-hidden rounded-3xl bg-brand-soft px-6 py-8 sm:px-10 lg:grid-cols-[1.1fr_1fr] lg:py-10">
+    <section className="grid items-center gap-8 overflow-hidden rounded-xl bg-brand-soft px-6 py-8 sm:px-10 lg:grid-cols-[1.1fr_1fr] lg:py-12">
       <div className="space-y-6">
-        <h1 className="max-w-xl text-4xl font-extrabold leading-[1.05] sm:text-5xl lg:text-6xl">Independent sellers. One cart. Pay at your door.</h1>
+        <h1 className="max-w-xl text-4xl font-extrabold leading-[1.08] sm:text-5xl lg:text-[3.4rem]">Independent sellers. One cart. Pay at your door.</h1>
         <p className="max-w-md text-lg text-slate-600">Buy from small shops across India and pay in cash when your order arrives.</p>
         <div className="flex flex-wrap gap-3">
           <a href="#products" className="btn px-6 py-3 text-base">Start shopping</a>
@@ -38,11 +37,10 @@ function Hero({ products }) {
       {tags.length > 0 && (
         <div className="grid grid-cols-2 gap-4 sm:gap-5">
           {tags.map((p, i) => (
-            <Link key={p.id} to={`/product/${p.id}`} className={`relative block rounded-2xl bg-white p-2.5 pt-6 shadow-[0_10px_30px_-12px_rgba(61,23,173,0.45)] sm:p-3 sm:pt-7 ${tilt[i]} ${i % 2 ? "sm:mt-6" : ""} ${i > 1 ? "hidden sm:block" : ""}`}>
-              <span className="absolute left-1/2 top-2 size-3 -translate-x-1/2 rounded-full border-2 border-slate-300 bg-brand-soft" aria-hidden="true" />
-              <Image src={p.image_url} alt={p.name} className="aspect-[5/4] w-full rounded-xl bg-slate-50" />
-              <p className="mt-2 truncate text-sm font-semibold">{p.name}</p>
-              <p className="font-display font-extrabold text-brand">{priceFrom(p)}</p>
+            <Link key={p.id} to={`/product/${p.id}`} className={`block overflow-hidden rounded-xl bg-white shadow-[0_14px_34px_-18px_rgba(23,22,27,0.35)] transition hover:-translate-y-0.5 ${i % 2 ? "sm:mt-6" : ""} ${i > 1 ? "hidden sm:block" : ""}`}>
+              <Image src={p.image_url} alt={p.name} className="aspect-[5/4] w-full bg-slate-100 object-cover" />
+              <div className="p-3"><p className="truncate text-sm font-medium text-slate-700">{p.name}</p>
+              <p className="font-display font-extrabold">{priceFrom(p)}</p></div>
             </Link>
           ))}
         </div>
@@ -53,7 +51,7 @@ function Hero({ products }) {
 
 // Big category tiles chosen by the admin ("Show on home page" on the Categories page).
 // Full class names on purpose: Tailwind only keeps classes it can find as whole words.
-const TILE = ["bg-brand-soft text-brand", "bg-amber-100 text-amber-900", "bg-emerald-100 text-emerald-900", "bg-rose-100 text-rose-900"];
+const TILE = ["bg-rose-50", "bg-amber-50", "bg-emerald-50", "bg-sky-50"];
 
 function FeaturedCategories({ categories }) {
   // The admin's picks come first; other categories fill the grid up to eight tiles.
@@ -65,8 +63,8 @@ function FeaturedCategories({ categories }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {featured.map((c, i) => (
           <Link key={c.id} to={`/?category=${c.id}`}
-            className={`group flex min-h-28 flex-col justify-between rounded-2xl p-4 font-display text-lg font-extrabold leading-tight transition-transform hover:-translate-y-0.5 ${TILE[i % TILE.length]}`}>
-            <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-white/70 text-xl">{c.name[0]}</span>
+            className={`group flex min-h-28 flex-col justify-between rounded-xl p-4 font-display text-lg font-bold leading-tight text-ink ring-1 ring-black/5 transition hover:shadow-md hover:ring-black/10 ${TILE[i % TILE.length]}`}>
+            <span aria-hidden="true" className="grid size-10 place-items-center rounded-lg bg-white text-lg text-brand shadow-sm">{c.name[0]}</span>
             <span className="flex items-end justify-between gap-2"><span>{c.name}</span><span aria-hidden="true">›</span></span>
           </Link>
         ))}

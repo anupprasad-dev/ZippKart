@@ -50,7 +50,7 @@ export function AdminDashboard() {
                 </>
               );
               return to ? (
-                <Link key={label} to={to} className="card border-accent bg-accent/15 hover:bg-accent/25">{body}</Link>
+                <Link key={label} to={to} className="card border-brand/40 bg-brand-soft hover:border-brand">{body}</Link>
               ) : (
                 <div key={label} className="card">{body}</div>
               );

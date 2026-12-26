@@ -22,9 +22,9 @@ export const MenuIcon = make(<path d="M4 7h16M4 12h16M4 17h16" />);
 export function Logo({ size = 34 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <rect width="40" height="40" rx="11" fill="#5326d9" />
+      <rect width="40" height="40" rx="11" fill="#d81b60" />
       <path d="M11 12h18L11 28h18" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="30" cy="30" r="4.2" fill="#ffb703" />
+      <circle cx="30" cy="30" r="4.2" fill="#17161b" />
     </svg>
   );
 }
