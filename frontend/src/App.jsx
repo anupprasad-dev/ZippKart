@@ -5,7 +5,6 @@ import { DashLayout, StoreLayout } from "./components/Layout.jsx";
 const admin = (name) => lazy(() => import("./pages/Admin.jsx").then((m) => ({ default: m[name] })));
 const [AdminBanner, AdminCategories, AdminCommission, AdminCoupons, AdminDashboard, AdminDelivery, AdminOrders, AdminProducts, AdminRefunds, AdminReviews, AdminUsers] =
   ["AdminBanner", "AdminCategories", "AdminCommission", "AdminCoupons", "AdminDashboard", "AdminDelivery", "AdminOrders", "AdminProducts", "AdminRefunds", "AdminReviews", "AdminUsers"].map(admin);
-import { Login, Register } from "./pages/AuthPages.jsx";
 const Cart = lazy(() => import("./pages/Cart.jsx"));
 const Delivery = lazy(() => import("./pages/Delivery.jsx"));
 const Checkout = lazy(() => import("./pages/Checkout.jsx"));
@@ -49,10 +48,10 @@ export default function App() {
     <>
     <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
       <Route element={<StoreLayout />}>
         <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Home />} />
+        <Route path="/register" element={<Home />} />
         <Route path="/product/:id" element={<ProductPage />} />
         <Route path="/shop/:id" element={<Shop />} />
         <Route path="/about" element={<About />} />

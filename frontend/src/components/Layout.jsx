@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { SITE } from "../lib/site.js";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
@@ -184,8 +184,35 @@ function BottomNav() {
   );
 }
 
+const AuthModal = lazy(() => import("../pages/AuthPages.jsx").then((m) => ({ default: m.AuthModal })));
+const ASK_AFTER = 10000; // a visitor who is not logged in is asked once, 10 seconds after the shop opens
+
 export function StoreLayout() {
-  const { search } = useLocation();
+  const { search, pathname, state } = useLocation();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [auto, setAuto] = useState(false);
+  const onAuthRoute = pathname === "/login" || pathname === "/register";
+
+  useEffect(() => {
+    if (user || onAuthRoute || sessionStorage.getItem("zk_asked")) return;
+    let timer;
+    const ask = () => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+      if (typing) { timer = setTimeout(ask, 3000); return; } // do not interrupt someone who is typing
+      sessionStorage.setItem("zk_asked", "1");
+      setAuto(true);
+    };
+    timer = setTimeout(ask, ASK_AFTER);
+    return () => clearTimeout(timer);
+  }, [user, onAuthRoute]);
+
+  const closeAuth = (loggedIn) => {
+    sessionStorage.setItem("zk_asked", "1");
+    setAuto(false);
+    if (onAuthRoute && !loggedIn) navigate("/", { replace: true });
+  };
+  const showModal = !user && (onAuthRoute || auto);
   return (
     <div className="flex min-h-screen flex-col">
       <Announcement />
@@ -194,6 +221,11 @@ export function StoreLayout() {
       <Footer />
       <BottomNav />
       <div className="h-16 md:hidden" aria-hidden="true" />
+      {showModal && (
+        <Suspense fallback={null}>
+          <AuthModal mode={pathname === "/register" ? "register" : "login"} from={state?.from} onClose={closeAuth} />
+        </Suspense>
+      )}
     </div>
   );
 }
