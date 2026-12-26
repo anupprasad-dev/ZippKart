@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, peek } from "../api.js";
 import { HeartIcon } from "./icons.jsx";
@@ -153,10 +153,22 @@ export function Stars({ value, count }) {
 }
 
 export function Heart({ on, onClick }) {
+  const [burst, setBurst] = useState(0);
+  const was = useRef(on);
+  useEffect(() => {
+    if (on && !was.current) setBurst((n) => n + 1); // only when it turns red, not on first load
+    was.current = on;
+  }, [on]);
   return (
     <button type="button" onClick={onClick} aria-pressed={on} aria-label={on ? "Remove from wishlist" : "Add to wishlist"}
-      className={`grid size-9 place-items-center rounded-full border border-slate-200 bg-white/95 ${on ? "text-red-600" : "text-slate-400 hover:text-red-500"}`}>
-      <HeartIcon width={18} height={18} fill={on ? "currentColor" : "none"} />
+      className={`relative grid size-9 place-items-center rounded-full border border-slate-200 bg-white/95 transition-colors ${on ? "text-red-500" : "text-slate-400 hover:text-red-500"}`}>
+      {burst > 0 && on && (
+        <span key={burst} aria-hidden="true" className="zk-burst">
+          <i className="zk-ripple" />
+          {Array.from({ length: 8 }, (_, i) => <b key={i} style={{ "--a": `${i * 45}deg` }} />)}
+        </span>
+      )}
+      <HeartIcon key={on ? `on${burst}` : "off"} width={18} height={18} fill={on ? "currentColor" : "none"} className={on && burst > 0 ? "zk-heart-pop" : ""} />
     </button>
   );
 }

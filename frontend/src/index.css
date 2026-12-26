@@ -65,6 +65,15 @@
 /* the cart count pops when it changes */
 @keyframes zk-pop-in { 0% { transform: scale(0.4); } 60% { transform: scale(1.4); } 100% { transform: scale(1); } }
 .zk-pop { animation: zk-pop-in 0.4s ease-out; }
+@keyframes zk-heart-pop { 0% { transform: scale(0.3); } 45% { transform: scale(1.45); } 70% { transform: scale(0.9); } 100% { transform: scale(1); } }
+.zk-heart-pop { animation: zk-heart-pop 0.5s cubic-bezier(.3,1.5,.5,1); }
+.zk-burst { position: absolute; inset: 0; pointer-events: none; }
+.zk-ripple { position: absolute; inset: 0; border-radius: 9999px; border: 2px solid #ef4444; animation: zk-ripple 0.55s ease-out forwards; }
+@keyframes zk-ripple { from { transform: scale(0.5); opacity: 0.9; } to { transform: scale(1.9); opacity: 0; } }
+.zk-burst b { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 9999px; background: #ef4444; animation: zk-spark 0.6s ease-out forwards; }
+.zk-burst b:nth-child(odd) { background: #fb923c; width: 4px; height: 4px; }
+@keyframes zk-spark { from { transform: rotate(var(--a)) translateY(-8px) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateY(-26px) scale(0.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .zk-heart-pop, .zk-ripple, .zk-burst b { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .zk-ring > svg, .zk-wave, .zk-pop { animation: none; } }
 
 /* Printing an invoice: only the bill itself goes on paper, not the shop header, banner or footer. */
