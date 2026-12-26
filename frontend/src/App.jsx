@@ -10,7 +10,8 @@ const Delivery = lazy(() => import("./pages/Delivery.jsx"));
 const Checkout = lazy(() => import("./pages/Checkout.jsx"));
 import Home from "./pages/Home.jsx";
 const Account = lazy(() => import("./pages/Account.jsx"));
-const Orders = lazy(() => import("./pages/Orders.jsx"));
+const Orders = lazy(() => import("./pages/MyOrders.jsx"));
+const OrderDetails = lazy(() => import("./pages/MyOrders.jsx").then((m) => ({ default: m.OrderDetails })));
 const ProductPage = lazy(() => import("./pages/ProductPage.jsx"));
 const Wishlist = lazy(() => import("./pages/Wishlist.jsx"));
 const Invoice = lazy(() => import("./pages/Invoice.jsx"));
@@ -33,7 +34,7 @@ function Only({ role, children }) {
   return children;
 }
 
-const SHOP_ROUTES = [["/cart", "customer", <Cart />], ["/wishlist", "customer", <Wishlist />], ["/checkout", "customer", <Checkout />], ["/orders", "customer", <Orders />], ["/account/*", "customer", <Account />], ["/orders/:partId/invoice", "customer", <Invoice />]];
+const SHOP_ROUTES = [["/cart", "customer", <Cart />], ["/wishlist", "customer", <Wishlist />], ["/checkout", "customer", <Checkout />], ["/orders", "customer", <Orders />], ["/orders/:partId", "customer", <OrderDetails />], ["/account/*", "customer", <Account />], ["/orders/:partId/invoice", "customer", <Invoice />]];
 const DASH_ROUTES = [
   ["/seller/products", "seller", <SellerProducts />], ["/seller/orders", "seller", <SellerOrders />], ["/seller/coupons", "seller", <SellerCoupons />], ["/seller/earnings", "seller", <SellerEarnings />], ["/seller/shop", "seller", <SellerShop />], ["/seller/questions", "seller", <SellerQuestions />],
   ["/admin", "admin", <AdminDashboard />], ["/admin/users", "admin", <AdminUsers />], ["/admin/categories", "admin", <AdminCategories />],

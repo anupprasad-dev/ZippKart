@@ -160,6 +160,48 @@ class FlowTests(APITestCase):
         self.assertEqual([r["comment"] for r in res.data], ["nice"])
         self.assertIn("product_name", res.data[0])
 
+    def test_order_detail_for_one_part_is_private(self):
+        a = self.order().data["parts"][0]
+        res = self.client.get(f"/api/orders/parts/{a['id']}/")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["part"]["id"], a["id"])
+        self.assertEqual(res.data["order"]["parts_count"], 2)
+        item = res.data["part"]["items"][0]
+        self.assertTrue(item["product_id"])
+        self.assertIn("image_url", item)
+        other = User.objects.create_user("o3@x.com", "pass-Word-123", name="O")
+        self.login(other)
+        self.assertEqual(self.client.get(f"/api/orders/parts/{a['id']}/").status_code, 404)
+
+    def test_notifications_go_to_the_right_person(self):
+        from .models import Notification
+        a, b = self.order().data["parts"]
+        seller_a = self.sellers[[x.shop_name for x in self.sellers].index(a["shop_name"])]
+        first = Notification.objects.get(user=seller_a)
+        self.assertIn("New order", first.text)
+        self.assertEqual(first.link, "/seller/orders")
+        self.assertFalse(Notification.objects.filter(user=self.customer).exists())
+        # seller confirms -> customer is told
+        self.login(seller_a)
+        self.assertEqual(self.client.post(f"/api/seller/orders/{a['id']}/status/", {"status": "confirmed"}, format="json").status_code, 200)
+        told = Notification.objects.filter(user=self.customer)
+        self.assertEqual(told.count(), 1)
+        self.assertIn("accepted", told[0].text)
+        # list + mark read are private to the owner
+        res = self.client.get("/api/notifications/")
+        self.assertEqual((res.data["unread"], len(res.data["results"])), (1, 1))  # seller_a: only the new order
+        self.login(self.customer)
+        res = self.client.get("/api/notifications/")
+        self.assertEqual(res.data["unread"], 1)
+        self.client.post("/api/notifications/", {"id": first.id}, format="json")  # not mine: ignored
+        self.assertFalse(Notification.objects.get(id=first.id).is_read)
+        self.client.post("/api/notifications/", {}, format="json")
+        self.assertEqual(self.client.get("/api/notifications/").data["unread"], 0)
+        # customer cancels the other part -> that seller is told, customer gets a note too
+        self.assertEqual(self.client.post(f"/api/orders/parts/{b['id']}/cancel/").status_code, 200)
+        seller_b = [x for x in self.sellers if x != seller_a][0]
+        self.assertTrue(Notification.objects.filter(user=seller_b, text__contains="cancelled").exists())
+
     def test_customer_cannot_touch_other_customers_order(self):
         part = self.order().data["parts"][0]
         other = User.objects.create_user("o@x.com", "pass-Word-123", name="O")

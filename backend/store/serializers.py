@@ -12,7 +12,7 @@ from rest_framework import serializers
 from .services import return_window_open, seller_blocker
 from accounts.models import User
 
-from .models import Address, Banner, Question, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, OrderItem, Product, ProductImage, Review, SellerOrder, Variant
+from .models import Notification, Address, Banner, Question, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, OrderItem, Product, ProductImage, Review, SellerOrder, Variant
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -248,9 +248,16 @@ class AddressSerializer(serializers.ModelSerializer):
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
+    product_id = serializers.IntegerField(source="variant.product_id", read_only=True, default=None)
+    image_url = serializers.SerializerMethodField()
+
     class Meta:
         model = OrderItem
-        fields = ["id", "product_name", "variant_name", "price", "quantity"]
+        fields = ["id", "product_id", "image_url", "product_name", "variant_name", "price", "quantity"]
+
+    def get_image_url(self, item):
+        # the product may have been deleted since; the order keeps its own copy of the name and price
+        return item.variant.product.image_url if item.variant else ""
 
 
 class PartSerializer(serializers.ModelSerializer):
@@ -552,3 +559,9 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
     def get_payment(self, part):
         return "Cash on delivery"
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = ["id", "text", "link", "is_read", "created_at"]

@@ -12,13 +12,19 @@ function Sidebar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   return (
-    <aside className="space-y-3 lg:sticky lg:top-36 lg:self-start">
-      <div className="card flex items-center gap-3">
+    <aside className="min-w-0 space-y-3 lg:sticky lg:top-36 lg:self-start">
+      {/* phone: one row of tabs, so the page itself starts right below */}
+      <nav aria-label="Account sections" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+        {[["/orders", "My Orders"], ["/account", "Profile"], ["/account/addresses", "Addresses"], ["/wishlist", "Wishlist"], ["/account/reviews", "Reviews"], ["/account/password", "Password"]].map(([to, name]) => (
+          <NavLink key={to} to={to} end className={({ isActive }) => `chip ${isActive ? "!border-ink !bg-ink !text-white" : ""}`}>{name}</NavLink>
+        ))}
+      </nav>
+      <div className="card hidden items-center gap-3 lg:flex">
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"><UserIcon /></span>
         <div className="min-w-0"><p className="text-xs text-slate-500">Hello,</p><p className="truncate font-bold">{user.name}</p></div>
       </div>
-      <nav aria-label="Account" className="card space-y-4 p-3">
-        <NavLink to="/orders" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-extrabold text-ink hover:bg-slate-50"><BoxIcon width={18} height={18} />My Orders</NavLink>
+      <nav aria-label="Account" className="card hidden space-y-4 p-3 lg:block">
+        <NavLink to="/orders" className={({ isActive }) => `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-extrabold ${isActive ? "bg-brand-soft text-brand" : "text-ink hover:bg-slate-50"}`}><BoxIcon width={18} height={18} />My Orders</NavLink>
         <div>
           <p className="px-3 pb-1 text-xs font-bold text-slate-400">Account settings</p>
           <NavLink to="/account" end className={side}>Profile information</NavLink>
@@ -205,13 +211,21 @@ function Reviews() {
   );
 }
 
+// My Orders, My Wishlist and the account pages all sit in this one frame, with the account menu on the left.
+export function AccountShell({ children }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[17rem_1fr]">
+      <Sidebar />
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
 export default function Account() {
   const { user } = useAuth();
   if (user.role !== "customer") return <Navigate to="/" replace />;
   return (
-    <div className="grid gap-5 lg:grid-cols-[17rem_1fr]">
-      <Sidebar />
-      <div className="min-w-0">
+    <AccountShell>
         <Routes>
           <Route index element={<Profile />} />
           <Route path="addresses" element={<Addresses />} />
@@ -219,7 +233,6 @@ export default function Account() {
           <Route path="reviews" element={<Reviews />} />
           <Route path="*" element={<Navigate to="/account" replace />} />
         </Routes>
-      </div>
-    </div>
+    </AccountShell>
   );
 }

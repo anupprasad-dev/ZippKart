@@ -8,7 +8,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from accounts.models import User
 
-from .models import (Address, CartItem, CashDeposit, Refund, CommissionPayment, Coupon, CouponUse, Order, OrderItem,
+from .models import (notify, Address, CartItem, CashDeposit, Refund, CommissionPayment, Coupon, CouponUse, Order, OrderItem,
                      SellerOrder, Variant)
 
 
@@ -317,6 +317,7 @@ def record_refund(refund_id, note, admin):
         raise ValidationError({"detail": "This refund is already recorded as paid."})
     refund.status, refund.note, refund.recorded_by, refund.paid_at = Refund.PAID, note, admin, timezone.now()
     refund.save()
+    notify(refund.part.order.customer, f"Your refund of ₹{refund.amount} for order #{refund.part.order_id} was paid.", f"/orders/{refund.part_id}")
     return refund
 
 

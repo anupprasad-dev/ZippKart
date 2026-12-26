@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import Notifications from "./Notifications.jsx";
 import { SITE } from "../lib/site.js";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
@@ -75,6 +76,7 @@ function StoreHeader() {
           <button className="m-1 rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark">Search</button>
         </form>
         <nav className="ml-auto flex items-center gap-1 sm:ml-0">
+          {user && <Notifications />}
           {user?.role === "customer" && (
             <>
               <NavLink to="/wishlist" end className={action}><HeartIcon /><span className={label}>Wishlist</span></NavLink>
@@ -243,7 +245,10 @@ export function DashLayout() {
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:flex-col lg:items-start lg:gap-1 lg:px-5 lg:py-5">
           <Link to="/" aria-label="Go to the shop"><Wordmark size={30} /></Link>
           <p className="text-sm font-semibold text-slate-500">{ROLE_NAME[user?.role]}{user?.shop_name ? `: ${user.shop_name}` : ""}</p>
-          <button className="btn-light lg:hidden" onClick={() => { navigate("/"); logout(); }}>Logout</button>
+          <div className="flex items-center gap-1">
+            <Notifications align="left" />
+            <button className="btn-light lg:hidden" onClick={() => { navigate("/"); logout(); }}>Logout</button>
+          </div>
         </div>
         <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto px-3 pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
           {links.map(([to, name]) => <NavLink key={to} to={to} end className={item}>{name}</NavLink>)}

@@ -20,7 +20,7 @@ from accounts.models import User
 from accounts.serializers import UserSerializer
 
 from . import serializers as s
-from .models import Address, Banner, Question, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
+from .models import notify, Notification, Address, Banner, Question, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer, IsDeliveryPartner
 from .services import (EARNED, assign_partner, commission_ledger, ledger_row, partner_cash, partner_deliver, partner_row,
                        partner_pickup, record_cash_deposit, record_refund, record_commission_payment, change_status, customer_cancel, customer_return, coupon_base, evaluate_coupon, find_coupon,
@@ -29,7 +29,7 @@ from .services import (EARNED, assign_partner, commission_ledger, ledger_row, pa
 PRODUCTS = (Product.objects.select_related("category", "seller").prefetch_related("variants", "images")
             .annotate(avg_rating=Avg("reviews__rating"), review_count=Count("reviews", distinct=True))
             .order_by("-created_at", "-id"))  # annotate() drops Meta.ordering, so set it again for stable pages
-ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items", "parts__seller", "parts__delivery_partner", "parts__refund", "parts__events")
+ORDERS = Order.objects.select_related("customer").prefetch_related("parts__items__variant__product__images", "parts__seller", "parts__delivery_partner", "parts__refund", "parts__events")
 
 
 @api_view(["GET"])
@@ -128,6 +128,7 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
         data = s.QuestionSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         question = Question.objects.create(product=product, user=request.user, text=data.validated_data["text"].strip())
+        notify(product.seller, f"{request.user.name} asked about {product.name}.", "/seller/questions")
         return Response(s.QuestionSerializer(question).data, status=201)
 
     @action(detail=True, methods=["get"], url_path="my-review", permission_classes=[IsCustomer])
@@ -252,6 +253,16 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
     def _part_response(self, part):
         return Response(s.PartSerializer(SellerOrder.objects.prefetch_related("items").select_related("seller").get(id=part.id)).data)
 
+    @action(detail=False, methods=["get"], url_path=r"parts/(?P<part_id>\d+)")
+    def part_detail(self, request, part_id):
+        """One seller's part of an order with the order it belongs to: the "order details" page."""
+        order = ORDERS.filter(customer=request.user, parts__id=part_id).first()
+        if not order:
+            raise NotFound("We could not find this order.")
+        data = s.OrderSerializer(order).data
+        part = next(p for p in data["parts"] if p["id"] == int(part_id))
+        return Response({"order": {k: v for k, v in data.items() if k != "parts"} | {"parts_count": len(data["parts"])}, "part": part})
+
     @action(detail=False, methods=["get"], url_path=r"parts/(?P<part_id>\d+)/invoice")
     def invoice(self, request, part_id):
         part = (SellerOrder.objects.select_related("order__customer", "seller").prefetch_related("items")
@@ -332,6 +343,7 @@ class SellerQuestionViewSet(viewsets.GenericViewSet):
             raise ValidationError({"answer": "Write an answer of up to 600 characters."})
         question.answer, question.answered_at = text, timezone.now()
         question.save(update_fields=["answer", "answered_at"])
+        notify(question.user, f"{question.product.seller.shop_name or 'The seller'} answered your question about {question.product.name}.", f"/product/{question.product_id}")
         return Response(self.get_serializer(question).data)
 
 
@@ -639,3 +651,21 @@ class MyReviewsView(generics.ListAPIView):
 
     def get_queryset(self):
         return self.request.user.reviews.select_related("product").order_by("-id")
+
+
+class NotificationsView(APIView):
+    """The signed-in person's latest messages. POST marks them read (all, or just one with `id`)."""
+
+    def get(self, request):
+        mine = Notification.objects.filter(user=request.user)
+        return Response({
+            "unread": mine.filter(is_read=False).count(),
+            "results": s.NotificationSerializer(mine[:30], many=True).data,
+        })
+
+    def post(self, request):
+        mine = Notification.objects.filter(user=request.user, is_read=False)
+        if request.data.get("id"):
+            mine = mine.filter(id=request.data["id"])
+        mine.update(is_read=True)
+        return Response({"detail": "ok"})

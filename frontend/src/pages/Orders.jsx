@@ -123,7 +123,7 @@ export function UpdatesDialog({ part, placedAt, onClose }) {
   );
 }
 
-function PartActions({ part, onChanged }) {
+export function PartActions({ part, onChanged }) {
   const [error, setError] = useState("");
   const [returning, setReturning] = useState(false);
   const [busy, setBusy] = useState(false);

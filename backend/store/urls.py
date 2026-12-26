@@ -36,6 +36,7 @@ urlpatterns = [
     path("seller/earnings/", views.SellerEarnings.as_view()),
     path("admin/commission/", views.AdminCommission.as_view()),
     path("coupons/apply/", views.ApplyCouponView.as_view()),
+    path("notifications/", views.NotificationsView.as_view()),
     path("wishlist/", views.WishlistView.as_view()),
     path("reviews/mine/", views.MyReviewsView.as_view()),
     path("wishlist/<int:product_id>/", views.WishlistItemView.as_view()),

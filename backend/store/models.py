@@ -190,6 +190,7 @@ class SellerOrder(models.Model):
             last = self.events.order_by("-id").values_list("status", flat=True).first()
             if last != self.status:  # saving the same status again is not a new step
                 SellerOrderEvent.objects.create(part=self, status=self.status)
+                notify_about_part(self)
             self._logged_status = self.status
 
 
@@ -316,3 +317,46 @@ class CashDeposit(models.Model):
 
     class Meta:
         ordering = ["-id"]
+
+
+class Notification(models.Model):
+    """A message for one person: a seller gets new orders and questions, a customer gets order updates and answers."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
+    text = models.CharField(max_length=300)
+    link = models.CharField(max_length=100, blank=True)  # the page to open when it is tapped
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+        indexes = [models.Index(fields=["user", "is_read"])]
+
+
+def notify(user, text, link=""):
+    Notification.objects.create(user=user, text=text[:300], link=link)
+
+
+# What each new status tells the customer. Statuses the customer causes themselves tell the seller instead.
+_TO_CUSTOMER = {
+    "confirmed": "was accepted by {shop} and is being packed.",
+    "shipped": "from {shop} is on its way.",
+    "delivered": "from {shop} was delivered.",
+    "returned": "from {shop}: your return was accepted.",
+    "return_rejected": "from {shop}: the seller did not accept your return.",
+}
+
+
+def notify_about_part(part):
+    order = part.order
+    shop = part.seller.shop_name or "the seller"
+    ref = f"order #{order.id}"
+    if part.status == "placed":
+        notify(part.seller, f"New order #{order.id} from {order.customer.name}. Open it to confirm.", "/seller/orders")
+    elif part.status == "return_requested":
+        notify(part.seller, f"{order.customer.name} asked to return {ref}.", "/seller/orders")
+    elif part.status == "cancelled":
+        notify(part.seller, f"{ref.capitalize()} was cancelled.", "/seller/orders")
+        notify(order.customer, f"Your {ref} from {shop} was cancelled.", f"/orders/{part.id}")
+    elif part.status in _TO_CUSTOMER:
+        notify(order.customer, f"Your {ref} " + _TO_CUSTOMER[part.status].format(shop=shop), f"/orders/{part.id}")

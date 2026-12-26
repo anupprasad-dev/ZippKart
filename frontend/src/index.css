@@ -31,6 +31,11 @@
 
 @layer base {
   html { scroll-behavior: smooth; }
+  /* Every clickable thing shows the hand cursor; a disabled one shows it cannot be used. */
+  button:not(:disabled), [role="button"], a[href], summary, select, label:has(input[type="checkbox"]), label:has(input[type="radio"]),
+  input[type="checkbox"], input[type="radio"], input[type="file"], input[type="submit"] { cursor: pointer; }
+  button:disabled, input:disabled, select:disabled { cursor: not-allowed; }
+  button:not(:disabled):active { transform: scale(0.98); }
   body { @apply bg-paper font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display tracking-tight; }
   :focus-visible { outline: 3px solid color-mix(in srgb, var(--color-brand) 55%, transparent); outline-offset: 2px; }
