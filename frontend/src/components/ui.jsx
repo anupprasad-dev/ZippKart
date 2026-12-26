@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, peek } from "../api.js";
+import { BrandLoader } from "./Loading.jsx";
 import { HeartIcon } from "./icons.jsx";
 
 // Stock is shown only when it is running low. At LOW_STOCK or more we say nothing; at 0 we say "Out of stock".
@@ -44,35 +45,9 @@ export const Empty = ({ children, icon: Icon, action }) => (
   </div>
 );
 
-// Grey shapes shown while data loads. Pulses only when the person has not asked for less motion.
-export const Bar = ({ className = "" }) => <div className={`rounded-md bg-slate-200 motion-safe:animate-pulse ${className}`} />;
-
-export function ListSkeleton({ rows = 3 }) {
-  return (
-    <div className="space-y-3" role="status" aria-label="Loading">
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="card space-y-3">
-          <Bar className="h-4 w-1/3" />
-          <Bar className="h-3 w-2/3" />
-          <Bar className="h-3 w-1/2" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function GridSkeleton({ count = 8 }) {
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4" role="status" aria-label="Loading products">
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <Bar className="aspect-[4/5] rounded-none" />
-          <div className="space-y-2 p-3.5"><Bar className="h-4 w-4/5" /><Bar className="h-3 w-1/2" /><Bar className="h-6 w-1/3" /></div>
-        </div>
-      ))}
-    </div>
-  );
-}
+// Lists and grids show the branded loader while data loads (see Loading.jsx).
+export const ListSkeleton = () => <BrandLoader />;
+export const GridSkeleton = () => <BrandLoader label="Loading products" />;
 
 export function Page({ title, state, children, actions, skeleton }) {
   return (

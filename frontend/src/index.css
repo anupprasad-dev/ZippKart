@@ -57,6 +57,13 @@
 .zk-bar { animation: zk-slide 1.1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .zk-bar { animation: none; width: 100%; } }
 
+/* the page loader: ring turns, logo hops */
+@keyframes zk-turn { to { transform: rotate(360deg); } }
+@keyframes zk-jump { 0%, 100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-7px) scale(1.06); } 70% { transform: translateY(0) scale(0.97); } }
+.zk-orbit { animation: zk-turn 1.2s linear infinite; }
+.zk-hop { animation: zk-jump 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .zk-orbit, .zk-hop { animation: none; } }
+
 /* Printing an invoice: only the bill itself goes on paper, not the shop header, banner or footer. */
 @media print {
   header.sticky, footer, [aria-label="Announcement"] { display: none !important; }
