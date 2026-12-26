@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useEffect } from "react";
 import { useAuth } from "./auth.jsx";
+import { TopLoader } from "./components/Loading.jsx";
 import { DashLayout, StoreLayout } from "./components/Layout.jsx";
 const admin = (name) => lazy(() => import("./pages/Admin.jsx").then((m) => ({ default: m[name] })));
 const [AdminBanner, AdminCategories, AdminCommission, AdminCoupons, AdminDashboard, AdminDelivery, AdminOrders, AdminProducts, AdminRefunds, AdminReviews, AdminUsers] =
@@ -44,9 +46,21 @@ const DASH_ROUTES = [
 ];
 const guarded = ([path, role, page]) => <Route key={path} path={path} element={<Only role={role}>{page}</Only>} />;
 
+// Download the other pages quietly once the first one is on screen, so a click on any menu opens at once.
+const LATER = [() => import("./pages/Cart.jsx"), () => import("./pages/Checkout.jsx"), () => import("./pages/ProductPage.jsx"), () => import("./pages/Wishlist.jsx"),
+  () => import("./pages/MyOrders.jsx"), () => import("./pages/Account.jsx"), () => import("./pages/Info.jsx"), () => import("./pages/Shop.jsx"),
+  () => import("./pages/Seller.jsx"), () => import("./pages/Admin.jsx"), () => import("./pages/Delivery.jsx")];
+
 export default function App() {
+  useEffect(() => {
+    const run = () => LATER.forEach((load) => load().catch(() => {}));
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+    const id = idle(run);
+    return () => (window.cancelIdleCallback || clearTimeout)(id);
+  }, []);
   return (
     <>
+    <TopLoader />
     <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
     <Routes>
       <Route element={<StoreLayout />}>

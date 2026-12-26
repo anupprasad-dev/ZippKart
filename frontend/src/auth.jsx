@@ -4,6 +4,13 @@ import { api, tokens } from "./api.js";
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
+const WARM = {
+  customer: ["/orders/?page=1", "/addresses/"],
+  seller: ["/seller/products/?page=1", "/seller/orders/?page=1", "/seller/earnings/", "/seller/profile/", "/seller/questions/?page=1", "/seller/categories/"],
+  admin: ["/admin/stats/", "/admin/orders/?page=1", "/admin/products/?page=1", "/admin/categories/", "/admin/commission/", "/admin/delivery-partners/"],
+  delivery: ["/delivery/summary/", "/delivery/parts/?page=1"],
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(!!tokens.get());
@@ -22,6 +29,8 @@ export function AuthProvider({ children }) {
       await refreshCart();
       setWishlist((await api("/wishlist/")).map((p) => p.id));
     }
+    // Fetch the first screen of the pages this person will open next, so the menu feels instant.
+    (WARM[me.role] || []).forEach((path) => api(path).catch(() => {}));
     return me;
   }, [refreshCart]);
 

@@ -3,8 +3,20 @@ const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 export const tokens = {
   get: () => JSON.parse(localStorage.getItem("zk_tokens") || "null"),
   set: (t) => localStorage.setItem("zk_tokens", JSON.stringify(t)),
-  clear: () => localStorage.removeItem("zk_tokens"),
+  clear: () => { localStorage.removeItem("zk_tokens"); mem.clear(); },
 };
+
+// What the signed-in person's pages last showed, kept in memory only (never on disk), so going back to a
+// page shows it at once while fresh data loads. Emptied on logout.
+const mem = new Map();
+
+// How many requests are running right now. The thin bar at the top of the page listens to this.
+let busy = 0;
+const listeners = new Set();
+const bump = (n) => { busy += n; listeners.forEach((f) => f()); };
+export const busyStore = { subscribe: (f) => (listeners.add(f), () => listeners.delete(f)), get: () => busy };
+export const startBusy = () => bump(1);
+export const endBusy = () => bump(-1);
 
 function errorText(data) {
   if (!data) return "Something went wrong. Please try again.";
@@ -40,6 +52,7 @@ async function refresh() {
 const PUBLIC = /^\/(categories|banner|products|shops)\//;
 const KEEP_FOR = 24 * 60 * 60 * 1000;
 export function peek(path) {
+  if (tokens.get() && mem.has(path)) return mem.get(path);
   if (!PUBLIC.test(path)) return null;
   try {
     const hit = JSON.parse(localStorage.getItem("zk_c:" + path) || "null");
@@ -56,7 +69,8 @@ function remember(path, data) {
 const inflight = new Map();
 export function api(path, options = {}) {
   const { method = "GET", body } = options;
-  if (method !== "GET" || tokens.get()) return request(path, options);
+  if (method !== "GET") return request(path, options);
+  if (tokens.get()) return request(path, options).then((data) => { mem.set(path, data); return data; });
   if (!inflight.has(path)) {
     inflight.set(path, request(path, options).then((data) => { remember(path, data); return data; }).finally(() => inflight.delete(path)));
   }
@@ -74,6 +88,7 @@ async function request(path, { method = "GET", body, retry = true } = {}) {
   if (body && !isForm) headers["Content-Type"] = "application/json";
 
   let res;
+  bump(1);
   try {
     res = await fetch(BASE + path, {
       method,
@@ -82,6 +97,8 @@ async function request(path, { method = "GET", body, retry = true } = {}) {
     });
   } catch {
     throw new Error("Cannot reach the server. Check your internet and try again.");
+  } finally {
+    bump(-1);
   }
 
   if (res.status === 401 && retry && tokens.get()) {
