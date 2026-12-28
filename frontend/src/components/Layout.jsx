@@ -15,10 +15,10 @@ const DASH_LINKS = {
 };
 const ROLE_NAME = { delivery: "Delivery partner", seller: "Seller", admin: "Admin" };
 
-export const Wordmark = ({ size }) => (
+export const Wordmark = ({ size, light }) => (
   <span className="flex items-center gap-2">
     <Logo size={size} />
-    <span className="font-display text-[22px] font-extrabold tracking-tight">Zippkart</span>
+    <span className={`font-display text-[22px] font-extrabold tracking-tight ${light ? "text-white" : ""}`}>Zippkart</span>
   </span>
 );
 
@@ -62,27 +62,26 @@ function StoreHeader() {
     e.preventDefault();
     navigate(text.trim() ? `/?search=${encodeURIComponent(text.trim())}` : "/");
   };
-  const action = "relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-brand";
+  const action = "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white hover:bg-white/10";
   const label = "hidden lg:inline";
 
   return (
-    <header className={`sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur transition-shadow ${scrolled ? "shadow-[0_6px_20px_-12px_rgba(29,21,53,0.35)]" : ""}`}>
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-        <Link to="/" aria-label="Zippkart home"><Wordmark /></Link>
-        <form onSubmit={search} className="order-last flex w-full items-center rounded-lg border border-slate-200 bg-slate-100 pl-4 focus-within:border-brand focus-within:bg-white sm:order-none sm:mx-4 sm:w-auto sm:flex-1">
-          <SearchIcon className="shrink-0 text-slate-400" />
-          <input className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-slate-400" placeholder="Search for products and shops"
+    <header className={`sticky top-0 z-20 bg-ink text-white transition-shadow ${scrolled ? "shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)]" : ""}`}>
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+        <Link to="/" aria-label="Zippkart home"><Wordmark light /></Link>
+        <form onSubmit={search} className="order-last flex w-full items-center overflow-hidden rounded-md bg-white focus-within:ring-2 focus-within:ring-accent sm:order-none sm:mx-4 sm:w-auto sm:flex-1">
+          <input className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-sm text-ink outline-none placeholder:text-slate-400" placeholder="Search for products, brands and shops"
             value={text} onChange={(e) => setText(e.target.value)} aria-label="Search products" />
-          <button className="m-1 rounded-md bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark">Search</button>
+          <button className="grid h-10 w-12 shrink-0 place-items-center bg-accent text-white hover:bg-accent-dark" aria-label="Search"><SearchIcon /></button>
         </form>
         <nav className="ml-auto flex items-center gap-1 sm:ml-0">
-          {user && <Notifications />}
+          {user && <Notifications dark />}
           {user?.role === "customer" && (
             <>
               <NavLink to="/account" className={action}><UserIcon /><span className={label}>Account</span></NavLink>
               <NavLink to="/cart" end data-cart-target className={action} aria-label={cartCount > 0 ? `Cart (${cartCount})` : "Cart"}>
                 <BagIcon /><span className={label}>Cart</span>
-                {cartCount > 0 && <span key={cartCount} className="zk-pop absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-extrabold text-white">{cartCount}</span>}
+                {cartCount > 0 && <span key={cartCount} className="zk-pop absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-extrabold text-white">{cartCount}</span>}
               </NavLink>
             </>
           )}
@@ -90,17 +89,17 @@ function StoreHeader() {
             <Link to={DASH_LINKS[user.role][0][0]} className={action}><UserIcon /><span>{ROLE_NAME[user.role]} area</span></Link>
           )}
           {user ? (
-            <button className="btn-light ml-1" onClick={() => { navigate("/"); logout(); }}>Logout</button>
+            <button className="ml-1 rounded-md px-3 py-2 text-sm font-semibold text-white hover:bg-white/10" onClick={() => { navigate("/"); logout(); }}>Logout</button>
           ) : (
-            <Link to="/login" className="btn ml-1">Login</Link>
+            <Link to="/login" className="btn-accent ml-1 !rounded-md">Login</Link>
           )}
         </nav>
       </div>
-      <div className="border-t border-slate-100">
+      <div className="border-t border-white/10 bg-[#1a2a24]">
         <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 text-sm font-semibold">
           {[{ id: "", name: "All products" }, ...categories].map((c) => (
             <Link key={c.id} to={c.id ? `/?category=${c.id}` : "/"}
-              className={`shrink-0 border-b-2 px-3 py-2 ${selected === String(c.id) ? "border-brand text-brand" : "border-transparent text-slate-600 hover:text-ink"}`}>
+              className={`shrink-0 border-b-2 px-3 py-2 ${selected === String(c.id) ? "border-accent text-white" : "border-transparent text-slate-300 hover:text-white"}`}>
               {c.name}
             </Link>
           ))}

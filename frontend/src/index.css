@@ -7,14 +7,14 @@
   --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
 
   /* One brand colour (raspberry) on clean white. Ink (near black) is the strong button and the footer. */
-  --color-brand: #2874f0;
-  --color-brand-dark: #1c5bc4;
-  --color-brand-soft: #eef4ff;
+  --color-brand: #0b8457;
+  --color-brand-dark: #076445;
+  --color-brand-soft: #e7f6ef;
   --color-accent: #fb641b;
   --color-accent-dark: #e0520f;
-  --color-glow: #9cc3ff;
-  --color-ink: #172337;
-  --color-paper: #f7f7f9;
+  --color-glow: #86e3b9;
+  --color-ink: #111c18;
+  --color-paper: #eff2f0;
   --color-leaf: #0b7a4b;
 
   /* neutral greys */
@@ -27,7 +27,7 @@
   --color-slate-600: #50505d;
   --color-slate-700: #393944;
   --color-slate-800: #26262e;
-  --color-slate-900: #172337;
+  --color-slate-900: #111c18;
 }
 
 @layer base {
@@ -111,7 +111,7 @@ button:not(:disabled):active, a.btn:active, a.btn-accent:active, a.btn-light:act
 
 /* Hover: a small light runs along the button border from left to right. */
 .btn, .btn-accent, .btn-light { --zk-glow: rgba(255, 255, 255, 0.95); }
-.btn-light { --zk-glow: rgba(40, 116, 240, 0.95); }
+.btn-light { --zk-glow: rgba(11, 132, 87, 0.95); }
 .btn::after, .btn-accent::after, .btn-light::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; opacity: 0;
   background: linear-gradient(100deg, transparent 38%, var(--zk-glow) 50%, transparent 62%) no-repeat;
