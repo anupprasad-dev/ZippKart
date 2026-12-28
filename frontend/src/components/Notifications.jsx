@@ -16,7 +16,7 @@ const ago = (d) => {
 // It asks the server a tiny question every 5 seconds while the tab is visible. When something new
 // has arrived it loads the messages and tells the open page (event "zk:notify") to refresh itself,
 // so nobody has to reload.
-export default function Notifications({ className = "", align = "right", dark = false }) {
+export default function Notifications({ className = "", align = "right" }) {
   const [data, setData] = useState({ unread: 0, results: [] });
   const [open, setOpen] = useState(false);
   const [ringing, setRinging] = useState(false);
@@ -76,7 +76,7 @@ export default function Notifications({ className = "", align = "right", dark = 
     <div ref={box} className={`relative ${className}`}>
       <button type="button" onClick={() => { setOpen(!open); if (!open) load(); }} aria-expanded={open} aria-haspopup="true"
         aria-label={data.unread ? `Notifications, ${data.unread} new` : "Notifications"}
-        className={`relative grid size-10 place-items-center rounded-full ${dark ? "text-white hover:bg-white/10" : "text-ink hover:bg-slate-100"}`}>
+        className="relative grid size-10 place-items-center rounded-full text-ink hover:bg-slate-100">
         <span className={`relative grid place-items-center ${ringing ? "zk-ring" : ""}`}>
           <BellIcon />
           {ringing && <><span aria-hidden="true" className="zk-wave zk-wave-l" /><span aria-hidden="true" className="zk-wave zk-wave-r" /></>}

@@ -1,40 +1,33 @@
 @import "tailwindcss";
-@import "@fontsource/roboto/400.css";
-@import "@fontsource/roboto/500.css";
-@import "@fontsource/roboto/700.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 @theme {
-  --font-sans: "Roboto", system-ui, sans-serif;
-  --font-display: "Roboto", system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
 
-  /* Blue is the brand, orange is for buying actions, yellow only for small highlights. */
+  /* Blue is the brand, orange is for buying actions, near-black ink for text and the footer. */
   --color-brand: #2874f0;
-  --color-brand-dark: #1a5fd0;
-  --color-brand-soft: #e8f0fe;
+  --color-brand-dark: #1c5bc4;
+  --color-brand-soft: #eef4ff;
   --color-accent: #fb641b;
   --color-accent-dark: #e0520f;
-  --color-glow: #8ab4ff;
-  --color-ink: #212121;
-  --color-paper: #f1f3f6;
-  --color-leaf: #388e3c;
-  --color-lemon: #ffe11b;
-  --color-mint: #7ee8b8;
-  --color-sky: #8ed0ff;
-  --color-lilac: #cdb8ff;
-  --color-blush: #ffb8c6;
-  --color-navy: #172337;
+  --color-glow: #9cc3ff;
+  --color-ink: #172337;
+  --color-paper: #f7f7f9;
+  --color-leaf: #0b7a4b;
 
   /* neutral greys */
-  --color-slate-50: #fafafa;
-  --color-slate-100: #f3f3f2;
-  --color-slate-200: #e7e7e5;
-  --color-slate-300: #d2d2cf;
-  --color-slate-400: #9d9d98;
-  --color-slate-500: #6d6d68;
-  --color-slate-600: #52524e;
-  --color-slate-700: #3a3a37;
-  --color-slate-800: #252523;
-  --color-slate-900: #121212;
+  --color-slate-50: #f9f9fb;
+  --color-slate-100: #f1f1f4;
+  --color-slate-200: #e6e6eb;
+  --color-slate-300: #d0d0d8;
+  --color-slate-400: #9b9ba8;
+  --color-slate-500: #6c6c7a;
+  --color-slate-600: #50505d;
+  --color-slate-700: #393944;
+  --color-slate-800: #26262e;
+  --color-slate-900: #172337;
 }
 
 @layer base {
@@ -44,19 +37,20 @@
   input[type="checkbox"], input[type="radio"], input[type="file"], input[type="submit"] { cursor: pointer; }
   button:disabled, input:disabled, select:disabled { cursor: not-allowed; }
   body { @apply bg-paper font-sans text-ink antialiased; }
-  h1, h2, h3 { @apply font-display; }
+  h1, h2, h3 { @apply font-display tracking-tight; }
+  h1, h2 { letter-spacing: -0.025em; }
   :focus-visible { outline: 3px solid color-mix(in srgb, var(--color-brand) 55%, transparent); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 }
 
 @layer components {
-  .btn { @apply relative inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-accent { @apply relative inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-light { @apply relative inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-medium text-brand transition-colors hover:border-brand disabled:cursor-not-allowed disabled:opacity-50; }
-  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-2 focus:outline-brand/25; }
-  .card { @apply rounded-lg border border-slate-200 bg-white p-4; }
-  .chip { @apply shrink-0 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-brand hover:text-brand; }
-  .chip[aria-pressed="true"] { @apply border-brand bg-brand-soft text-brand hover:text-brand; }
+  .btn { @apply relative inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-accent { @apply relative inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-light { @apply relative inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50; }
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-ink focus:outline-2 focus:outline-brand/25; }
+  .card { @apply rounded-xl border border-slate-200 bg-white p-4; }
+  .chip { @apply shrink-0 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-ink hover:text-ink; }
+  .chip[aria-pressed="true"] { @apply border-ink bg-ink text-white hover:text-white; }
 }
 
 /* bell: swings from the top, two arcs of "sound" spread out on the left and right */
@@ -117,7 +111,6 @@ button:not(:disabled):active, a.btn:active, a.btn-accent:active, a.btn-light:act
 
 /* Hover: a small light runs along the button border from left to right. */
 .btn, .btn-accent, .btn-light { --zk-glow: rgba(255, 255, 255, 0.95); }
-
 .btn-light { --zk-glow: rgba(40, 116, 240, 0.95); }
 .btn::after, .btn-accent::after, .btn-light::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; opacity: 0;
@@ -129,4 +122,3 @@ button:not(:disabled):active, a.btn:active, a.btn-accent:active, a.btn-light:act
 .btn:not(:disabled):hover::after, .btn-accent:not(:disabled):hover::after, .btn-light:not(:disabled):hover::after { opacity: 1; animation: zk-border-run 0.8s ease-out; }
 @keyframes zk-border-run { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 @media (prefers-reduced-motion: reduce) { .btn:hover::after, .btn-accent:hover::after, .btn-light:hover::after { animation: none; opacity: 0; } }
-

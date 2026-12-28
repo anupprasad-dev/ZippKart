@@ -1,120 +1,94 @@
-import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
-import { ChevronIcon, SearchIcon } from "../components/icons.jsx";
+import { CashIcon, ReturnIcon, StarIcon } from "../components/icons.jsx";
 import { Filters, activeFilters } from "../components/Filters.jsx";
-import { bestDeal, Empty, GridSkeleton, Heart, Image, Page, Pager, ProductCard, useLoad } from "../components/ui.jsx";
+import { bestDeal, Empty, GridSkeleton, Heart, Image, Page, Pager, priceFrom, ProductCard, useLoad } from "../components/ui.jsx";
+import { SearchIcon } from "../components/icons.jsx";
 import { useTitle } from "../lib/site.js";
 
-// A picture for each category, chosen from the name. Anything else gets a shopping bag.
-const EMOJI = [
-  [/mobile|phone/i, "📱"], [/electronic|laptop|gadget/i, "💻"], [/fashion|cloth|wear/i, "👗"], [/beauty|cosmetic/i, "💄"],
-  [/book/i, "📚"], [/grocer|food/i, "🛒"], [/home|kitchen|furniture/i, "🏠"], [/toy|kid|baby/i, "🧸"], [/sport|fitness/i, "🏏"],
+const PERKS = [
+  [CashIcon, "Cash on delivery", "Pay when it reaches you"],
+  [ReturnIcon, "7-day returns", "Refund paid back to you"],
+  [StarIcon, "Real reviews", "Only from buyers"],
 ];
-const emojiFor = (name) => EMOJI.find(([re]) => re.test(name))?.[1] || "🛍️";
 
-// The white strip of round category buttons right under the header.
-function CategoryStrip({ categories }) {
-  if (!categories.length) return null;
+// Hero: the shop's own newest products, hung like price tags.
+function Hero({ products }) {
+  const { user } = useAuth();
+  const tags = products.filter((p) => p.image_url).slice(0, 4);
   return (
-    <nav aria-label="Shop by category" className="bg-white shadow-[0_0_0_100vmax_#fff] [clip-path:inset(0_-100vmax)]">
-      <ul className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 py-3 sm:justify-center sm:gap-4">
-        {categories.map((c) => (
-          <li key={c.id} className="shrink-0">
-            <Link to={`/?category=${c.id}`} className="group flex w-20 flex-col items-center gap-1.5 text-center sm:w-24">
-              <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-brand-soft text-3xl transition group-hover:scale-110 sm:size-16 sm:text-4xl">{emojiFor(c.name)}</span>
-              <span className="line-clamp-1 text-[13px] font-medium group-hover:text-brand">{c.name}</span>
+    <section className="grid items-center gap-8 overflow-hidden rounded-xl bg-brand-soft px-6 py-8 sm:px-10 lg:grid-cols-[1.1fr_1fr] lg:py-12">
+      <div className="space-y-6">
+        <h1 className="max-w-xl text-4xl font-extrabold leading-[1.08] sm:text-5xl lg:text-[3.4rem]">Independent sellers. One cart. Pay at your door.</h1>
+        <p className="max-w-md text-lg text-slate-600">Buy from small shops across India and pay in cash when your order arrives.</p>
+        <div className="flex flex-wrap gap-3">
+          <a href="#products" className="btn px-6 py-3 text-base">Start shopping</a>
+          {!user && <Link to="/register" className="btn-light px-6 py-3 text-base">Sell on Zippkart</Link>}
+        </div>
+        <ul className="grid max-w-lg gap-3 pt-2 sm:grid-cols-3">
+          {PERKS.map(([Icon, title, text]) => (
+            <li key={title} className="flex items-start gap-2.5">
+              <Icon className="mt-0.5 shrink-0 text-brand" />
+              <span className="text-sm leading-snug"><b className="block">{title}</b><span className="text-slate-600">{text}</span></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {tags.length > 0 && (
+        <div className="grid grid-cols-2 gap-4 sm:gap-5">
+          {tags.map((p, i) => (
+            <Link key={p.id} to={`/product/${p.id}`} className={`block overflow-hidden rounded-xl bg-white shadow-[0_14px_34px_-18px_rgba(23,22,27,0.35)] transition hover:-translate-y-0.5 ${i % 2 ? "sm:mt-6" : ""} ${i > 1 ? "hidden sm:block" : ""}`}>
+              <Image src={p.image_url} alt={p.name} className="aspect-[5/4] w-full bg-slate-100 object-cover" />
+              <div className="p-3"><p className="truncate text-sm font-medium text-slate-700">{p.name}</p>
+              <p className="font-display font-extrabold">{priceFrom(p)}</p></div>
             </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
-const SLIDES = [
-  { tone: "from-[#2874f0] to-[#0b3d91]", title: "Cash on delivery on every order", text: "Pay at your door. Nothing to pay online.", cta: "Shop now", to: "#products" },
-  { tone: "from-[#f06a1a] to-[#b93a00]", title: "Biggest savings from independent sellers", text: "Look for the green OFF tag on products.", cta: "See top deals", to: "#deals" },
-  { tone: "from-[#1b8a5a] to-[#0a4d33]", title: "7 day returns, easy refunds", text: "Not happy? Return it and get your money back.", cta: "Learn more", to: "/returns" },
-  { tone: "from-[#7b3fe4] to-[#3f1a91]", title: "Got something to sell?", text: "Open your shop on Zippkart for free.", cta: "Become a seller", to: "/register" },
-];
+// Big category tiles chosen by the admin ("Show on home page" on the Categories page).
+// Full class names on purpose: Tailwind only keeps classes it can find as whole words.
+const TILE = ["bg-indigo-50", "bg-amber-50", "bg-emerald-50", "bg-sky-50"];
 
-// A banner that slides on its own every 4 seconds; the dots and arrows let you move it yourself.
-function Hero({ products }) {
-  const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const pics = products.filter((p) => p.image_url);
-  useEffect(() => {
-    if (paused) return;
-    const t = setInterval(() => setI((n) => (n + 1) % SLIDES.length), 4000);
-    return () => clearInterval(t);
-  }, [paused]);
-  const go = (n) => setI((n + SLIDES.length) % SLIDES.length);
-  const link = (to) => (to.startsWith("#") ? { href: to } : null);
+function FeaturedCategories({ categories }) {
+  // The admin's picks come first; other categories fill the grid up to eight tiles.
+  const featured = [...categories.filter((c) => c.is_featured), ...categories.filter((c) => !c.is_featured)].slice(0, 8);
+  if (!featured.length) return null;
   return (
-    <section className="relative overflow-hidden rounded-lg" aria-roledescription="carousel" aria-label="Offers"
-      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="relative overflow-hidden rounded-lg">
-        <div className="flex transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translateX(-${i * 100}%)` }}>
-          {SLIDES.map((s, n) => (
-            <div key={s.title} aria-hidden={n !== i} className={`relative flex min-h-48 w-full shrink-0 items-center justify-between gap-4 overflow-hidden bg-gradient-to-r p-6 text-white sm:min-h-64 sm:p-12 ${s.tone}`}>
-              <div className="relative z-[1] max-w-lg space-y-3">
-                <h2 className="text-2xl font-bold leading-tight sm:text-4xl">{s.title}</h2>
-                <p className="text-sm text-white/90 sm:text-lg">{s.text}</p>
-                {link(s.to) ? <a {...link(s.to)} tabIndex={n === i ? 0 : -1} className="btn-accent mt-1 px-6">{s.cta}</a> : <Link to={s.to} tabIndex={n === i ? 0 : -1} className="btn-accent mt-1 px-6">{s.cta}</Link>}
-              </div>
-              <div className="relative z-[1] hidden shrink-0 gap-3 sm:flex">
-                {pics.slice(n % 2, (n % 2) + 3).map((p) => (
-                  <Image key={p.id} src={p.image_url} alt="" className="size-36 rounded-lg border-4 border-white/90 bg-white object-cover shadow-lg lg:size-44" />
-                ))}
-              </div>
-              <span aria-hidden="true" className="absolute -right-20 -top-20 size-72 rounded-full bg-white/10" />
-            </div>
-          ))}
-        </div>
-        {[["Previous", -1, "left-0 rounded-r-md rotate-180"], ["Next", 1, "right-0 rounded-l-md"]].map(([label, d, pos]) => (
-          <button key={label} onClick={() => go(i + d)} aria-label={`${label} offer`}
-            className={`absolute top-1/2 hidden h-20 w-9 -translate-y-1/2 place-items-center bg-white/90 text-ink shadow hover:bg-white sm:grid ${pos}`}><ChevronIcon /></button>
+    <section aria-label="Shop by category" className="space-y-3">
+      <h2 className="text-xl font-bold sm:text-2xl">Shop by category</h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {featured.map((c, i) => (
+          <Link key={c.id} to={`/?category=${c.id}`}
+            className={`group flex min-h-28 flex-col justify-between rounded-xl p-4 font-display text-lg font-bold leading-tight text-ink ring-1 ring-black/5 transition hover:shadow-md hover:ring-black/10 ${TILE[i % TILE.length]}`}>
+            <span aria-hidden="true" className="grid size-10 place-items-center rounded-lg bg-white text-lg text-brand shadow-sm">{c.name[0]}</span>
+            <span className="flex items-end justify-between gap-2"><span>{c.name}</span><span aria-hidden="true">›</span></span>
+          </Link>
         ))}
-        <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5">
-          {SLIDES.map((s, n) => (
-            <button key={s.title} onClick={() => setI(n)} aria-label={`Offer ${n + 1}`} aria-current={n === i}
-              className={`h-1.5 rounded-full transition-all ${n === i ? "w-6 bg-white" : "w-1.5 bg-white/50"}`} />
-          ))}
-        </div>
       </div>
     </section>
   );
 }
 
-// "Best of Electronics": a white panel with one row of products that scrolls sideways.
-function ProductRow({ id, title, subtitle, link, products }) {
+// Products that have a printed price above the selling price, biggest saving first.
+function TopDeals({ products }) {
   const { user, wishlist, toggleWishlist } = useAuth();
   const navigate = useNavigate();
-  const row = useRef(null);
-  if (products.length < 2) return null;
-  const scroll = (d) => row.current?.scrollBy({ left: d * row.current.clientWidth * 0.8, behavior: "smooth" });
+  const deals = products.filter(bestDeal).sort((a, b) => bestDeal(b).percent - bestDeal(a).percent).slice(0, 4);
+  if (deals.length < 2) return null;
   return (
-    <section id={id} className="scroll-mt-20 rounded-lg bg-white shadow-sm" aria-label={title}>
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
-        <div>
-          <h2 className="text-lg font-medium sm:text-2xl">{title}</h2>
-          {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
-        </div>
-        <Link to={link} className="grid h-9 place-items-center rounded-md bg-brand px-4 text-sm font-medium text-white hover:bg-brand-dark">View all</Link>
+    <section aria-label="Top deals" className="space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="text-xl font-bold sm:text-2xl">Top deals</h2>
+        <a href="#products" className="text-sm font-semibold text-brand hover:underline">See all products</a>
       </div>
-      <div className="relative">
-        <div ref={row} className="flex gap-3 overflow-x-auto scroll-smooth p-3 sm:p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {products.map((p) => (
-            <div key={p.id} className="w-44 shrink-0 sm:w-52">
-              <ProductCard p={p}
-                heart={(!user || user.role === "customer") && <Heart on={wishlist.includes(p.id)} onClick={async () => (await toggleWishlist(p.id)) || navigate("/login")} />} />
-            </div>
-          ))}
-        </div>
-        {products.length > 4 && [["Scroll left", -1, "left-0 rotate-180 rounded-r-md"], ["Scroll right", 1, "right-0 rounded-l-md"]].map(([label, d, pos]) => (
-          <button key={label} onClick={() => scroll(d)} aria-label={label}
-            className={`absolute top-1/2 hidden h-16 w-8 -translate-y-1/2 place-items-center bg-white text-ink shadow-md hover:bg-slate-50 lg:grid ${pos}`}><ChevronIcon /></button>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+        {deals.map((p) => (
+          <ProductCard key={p.id} p={p}
+            heart={(!user || user.role === "customer") && <Heart on={wishlist.includes(p.id)} onClick={async () => (await toggleWishlist(p.id)) || navigate("/login")} />} />
         ))}
       </div>
     </section>
@@ -148,23 +122,12 @@ export default function Home() {
   useTitle(categoryName || (params.get("search") ? `Search: ${params.get("search")}` : ""));
   const title = params.get("search") ? `Results for "${params.get("search")}"` : categoryName || "Latest products";
 
-  const all = state.data?.results || [];
-  const deals = all.filter(bestDeal).sort((x, y) => bestDeal(y).percent - bestDeal(x).percent).slice(0, 12);
-  const byCategory = categories
-    .map((c) => ({ c, items: all.filter((p) => p.category === c.id).slice(0, 12) }))
-    .filter((g) => g.items.length >= 3)
-    .slice(0, 3);
-
   return (
-    <div className="-mt-6 space-y-4">
-      {!browsing && <CategoryStrip categories={categories} />}
-      {!browsing && state.data && <Hero products={all} />}
-      <div className="space-y-4">
-      {!browsing && <ProductRow id="deals" title="Top deals" subtitle="Biggest savings first" link="/?sort=price" products={deals} />}
-      {!browsing && byCategory.map(({ c, items }) => (
-        <ProductRow key={c.id} title={`Best of ${c.name}`} link={`/?category=${c.id}`} products={items} />
-      ))}
-      <div id="products" className="grid scroll-mt-20 items-start gap-3 lg:grid-cols-[16rem_1fr]">
+    <div className="space-y-8">
+      {!browsing && state.data && <Hero products={state.data.results} />}
+      {!browsing && <FeaturedCategories categories={categories} />}
+      {!browsing && state.data && <TopDeals products={state.data.results} />}
+      <div id="products" className="grid scroll-mt-32 items-start gap-6 lg:grid-cols-[14.5rem_1fr]">
         <Filters params={params} update={update} clear={clearFilters} />
         <div className="min-w-0">
         <Page title={title} state={state} skeleton={<GridSkeleton />}
@@ -181,7 +144,7 @@ export default function Home() {
               No products match. Try another word, a wider price range or a different category.
             </Empty>
           )}
-          <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
             {state.data?.results.map((p) => (
               <ProductCard key={p.id} p={p}
                 heart={(!user || user.role === "customer") && <Heart on={wishlist.includes(p.id)} onClick={async () => (await toggleWishlist(p.id)) || navigate("/login")} />} />
@@ -190,7 +153,6 @@ export default function Home() {
           <Pager data={state.data} page={page} setPage={(n) => update("page", String(n))} />
         </Page>
         </div>
-      </div>
       </div>
     </div>
   );

@@ -18,12 +18,12 @@ export const BellIcon = make(<><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 2h-15L6 17
 export const ChevronIcon = make(<path d="m9 5 7 7-7 7" />);
 
 // The Zippkart mark: a zip pull on a rounded tile in the brand colour.
-export function Logo({ size = 34, light = false }) {
+export function Logo({ size = 34 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <rect width="40" height="40" rx="9" fill={light ? "#fff" : "#2874f0"} />
-      <path d="M11 12h18L11 28h18" fill="none" stroke={light ? "#2874f0" : "#fff"} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="30" cy="30" r="4.2" fill="#ffe11b" />
+      <rect width="40" height="40" rx="11" fill="#2874f0" />
+      <path d="M11 12h18L11 28h18" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="30" cy="30" r="4.2" fill="#172337" />
     </svg>
   );
 }

@@ -183,7 +183,7 @@ function Password() {
       <input name="new_password" type="password" autoComplete="new-password" placeholder="New password" aria-label="New password" className="input" required />
       <ErrorText>{error}</ErrorText>
       {done && <p role="status" className="flex items-center gap-1.5 text-sm font-semibold text-leaf"><SuccessMark size={18} />Password changed.</p>}
-      <button className="btn self-start" disabled={busy}>Change password</button>
+      <button className="btn" disabled={busy}>Change password</button>
     </form>
   );
 }
