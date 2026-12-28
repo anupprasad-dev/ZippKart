@@ -40,7 +40,7 @@ export default function Cart() {
                   <p className="font-display text-lg font-extrabold"><Money value={i.price} />{i.quantity > 1 && <span className="ml-2 text-sm font-semibold text-slate-500">× {i.quantity} = <Money value={i.price * i.quantity} /></span>}</p>
                   <StockNote stock={i.stock} />
                   <div className="flex flex-wrap items-center gap-2">
-                    <button className="btn-light" aria-label="Decrease" disabled={i.quantity <= 1} onClick={() => change(i, "PATCH", { quantity: i.quantity - 1 })}>−</button>
+                    <button className="btn-light" aria-label={i.quantity <= 1 ? "Remove from cart" : "Decrease"} title={i.quantity <= 1 ? "Remove from cart" : undefined} onClick={() => (i.quantity <= 1 ? change(i, "DELETE") : change(i, "PATCH", { quantity: i.quantity - 1 }))}>{i.quantity <= 1 ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></svg> : "−"}</button>
                     <span className="w-6 text-center">{i.quantity}</span>
                     <button className="btn-light" aria-label="Increase" disabled={i.quantity >= i.stock} title={i.quantity >= i.stock ? "No more available" : undefined} onClick={() => change(i, "PATCH", { quantity: i.quantity + 1 })}>+</button>
                     <button className="ml-2 text-sm text-red-600" onClick={() => change(i, "DELETE")}>Remove</button>

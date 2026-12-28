@@ -44,9 +44,9 @@
 }
 
 @layer components {
-  .btn { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-accent { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-light { @apply inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn { @apply relative inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-accent { @apply relative inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-light { @apply relative inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50; }
   .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-ink focus:outline-2 focus:outline-brand/25; }
   .card { @apply rounded-xl border border-slate-200 bg-white p-4; }
   .chip { @apply shrink-0 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-ink hover:text-ink; }
@@ -108,3 +108,17 @@ button:not(:disabled):active, a.btn:active, a.btn-accent:active, a.btn-light:act
 @keyframes zk-success-in { from { opacity: 0; } to { opacity: 1; } }
 .zk-success-screen { animation: zk-success-in 0.25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .zk-success-circle, .zk-success-tick { animation: none; stroke-dashoffset: 0; } }
+
+/* Hover: a small light runs along the button border from left to right. */
+.btn, .btn-accent, .btn-light { --zk-glow: rgba(255, 255, 255, 0.95); }
+.btn-light { --zk-glow: rgba(40, 116, 240, 0.95); }
+.btn::after, .btn-accent::after, .btn-light::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; opacity: 0;
+  background: linear-gradient(100deg, transparent 38%, var(--zk-glow) 50%, transparent 62%) no-repeat;
+  background-size: 250% 100%; background-position: 100% 0;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.btn:not(:disabled):hover::after, .btn-accent:not(:disabled):hover::after, .btn-light:not(:disabled):hover::after { opacity: 1; animation: zk-border-run 0.8s ease-out; }
+@keyframes zk-border-run { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+@media (prefers-reduced-motion: reduce) { .btn:hover::after, .btn-accent:hover::after, .btn-light:hover::after { animation: none; opacity: 0; } }
