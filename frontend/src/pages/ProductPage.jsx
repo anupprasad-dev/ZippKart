@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { useCallback, useEffect } from "react";
 import { CashIcon, ReturnIcon, TruckIcon } from "../components/icons.jsx";
-import { date, ErrorText, Heart, Image, money, Page, Pager, ProductCard, Stars, StockNote, useLoad } from "../components/ui.jsx";
+import { date, ErrorText, Heart, Image, Money, money, Page, Pager, ProductCard, Stars, StockNote, SuccessMark, useLoad } from "../components/ui.jsx";
 
 const RECENT_KEY = "zk_recent";
 const readRecent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; } };
@@ -78,7 +78,7 @@ export default function ProductPage() {
 
             {variant && (
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <p className="font-display text-4xl font-extrabold tracking-tight">{money(variant.price)}</p>
+                <p className="font-display text-4xl font-extrabold tracking-tight"><Money value={variant.price} /></p>
                 {variant.discount_percent > 0 && (
                   <>
                     <s className="text-lg text-slate-400" aria-label={`Printed price ${money(variant.mrp)}`}>{money(variant.mrp)}</s>
@@ -108,7 +108,7 @@ export default function ProductPage() {
 
             {canBuy && <div className="hidden md:block">{buttons}</div>}
             <ErrorText>{error}</ErrorText>
-            {message && <p role="status" className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-800">{message} <Link to="/cart" className="font-bold text-brand underline">View cart</Link></p>}
+            {message && <p role="status" className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-800"><SuccessMark size={18} />{message} <Link to="/cart" className="font-bold text-brand underline">View cart</Link></p>}
 
             <Delivery />
 
@@ -168,7 +168,7 @@ export default function ProductPage() {
       {p && variant && canBuy && (
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
           <div className="min-w-0 flex-1">
-            <p className="font-display text-xl font-extrabold leading-none">{money(variant.price)}</p>
+            <p className="font-display text-xl font-extrabold leading-none"><Money value={variant.price} /></p>
             {variant.discount_percent > 0 ? <p className="text-xs"><s className="text-slate-400">{money(variant.mrp)}</s> <b className="text-leaf">{variant.discount_percent}% off</b></p>
               : <StockNote stock={variant.stock} className="text-xs" />}
           </div>

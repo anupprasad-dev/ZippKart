@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Steps } from "../components/Steps.jsx";
-import { Empty, ErrorText, Image, money, Page, StockNote, useLoad } from "../components/ui.jsx";
+import { Empty, ErrorText, Image, Money, money, Page, StockNote, useLoad } from "../components/ui.jsx";
 
 export default function Cart() {
   const state = useLoad("/cart/");
@@ -37,7 +37,7 @@ export default function Cart() {
                 <div className="flex-1 space-y-1">
                   <Link to={`/product/${i.product_id}`} className="font-display text-lg font-bold leading-tight hover:text-brand">{i.product_name}</Link>
                   <p className="text-sm text-slate-500">{i.variant_name}</p>
-                  <p className="font-display text-lg font-extrabold">{money(i.price)}{i.quantity > 1 && <span className="ml-2 text-sm font-semibold text-slate-500">× {i.quantity} = {money(i.price * i.quantity)}</span>}</p>
+                  <p className="font-display text-lg font-extrabold"><Money value={i.price} />{i.quantity > 1 && <span className="ml-2 text-sm font-semibold text-slate-500">× {i.quantity} = <Money value={i.price * i.quantity} /></span>}</p>
                   <StockNote stock={i.stock} />
                   <div className="flex flex-wrap items-center gap-2">
                     <button className="btn-light" aria-label="Decrease" disabled={i.quantity <= 1} onClick={() => change(i, "PATCH", { quantity: i.quantity - 1 })}>−</button>
@@ -52,8 +52,8 @@ export default function Cart() {
           </div>
           <aside className="card space-y-4 lg:sticky lg:top-36">
             <h2 className="text-xl font-bold">Order summary</h2>
-            <div className="flex justify-between text-slate-600"><span>{items.reduce((n, i) => n + i.quantity, 0) === 1 ? "1 item" : `${items.reduce((n, i) => n + i.quantity, 0)} items`}</span><span>{money(total)}</span></div>
-            <div className="flex justify-between border-t border-slate-200 pt-3 font-display text-xl font-extrabold"><span>Total</span><span>{money(total)}</span></div>
+            <div className="flex justify-between text-slate-600"><span>{items.reduce((n, i) => n + i.quantity, 0) === 1 ? "1 item" : `${items.reduce((n, i) => n + i.quantity, 0)} items`}</span><Money value={total} /></div>
+            <div className="flex justify-between border-t border-slate-200 pt-3 font-display text-xl font-extrabold"><span>Total</span><Money value={total} /></div>
             <p className="text-sm text-slate-500">Pay in cash when your order arrives. Coupons are added at checkout.</p>
             <Link to="/checkout" className="btn-accent w-full py-3 text-base">Go to checkout</Link>
           </aside>

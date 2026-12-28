@@ -36,7 +36,6 @@
   button:not(:disabled), [role="button"], a[href], summary, select, label:has(input[type="checkbox"]), label:has(input[type="radio"]),
   input[type="checkbox"], input[type="radio"], input[type="file"], input[type="submit"] { cursor: pointer; }
   button:disabled, input:disabled, select:disabled { cursor: not-allowed; }
-  button:not(:disabled):active { transform: scale(0.98); }
   body { @apply bg-paper font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display tracking-tight; }
   h1, h2 { letter-spacing: -0.025em; }
@@ -86,3 +85,26 @@
   body { background: #fff; }
   main { padding: 0 !important; max-width: none !important; }
 }
+
+/* Buttons sink when pressed and spring back with a small overshoot when let go. */
+button, a.btn, a.btn-accent, a.btn-light {
+  transition: transform 0.45s cubic-bezier(0.3, 2, 0.5, 1), background-color 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
+}
+button:not(:disabled):active, a.btn:active, a.btn-accent:active, a.btn-light:active { transform: scale(0.9); transition-duration: 0.08s; }
+@media (prefers-reduced-motion: reduce) { button, a.btn, a.btn-accent, a.btn-light { transition: none; } button:not(:disabled):active { transform: none; } }
+
+/* Rolling price */
+.zk-money { display: inline-flex; vertical-align: bottom; font-variant-numeric: tabular-nums; line-height: 1.2; height: 1.2em; }
+.zk-digit { display: inline-block; height: 1.2em; overflow: hidden; }
+.zk-col { display: flex; flex-direction: column; transition-property: transform; transition-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1); }
+.zk-col i { display: block; height: 1.2em; font-style: normal; }
+.zk-sym { display: inline-block; height: 1.2em; }
+@media (prefers-reduced-motion: reduce) { .zk-col { transition: none !important; } }
+
+/* Success mark: circle draws, then the tick */
+.zk-success-circle { stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 145; stroke-dashoffset: 145; transform-origin: center; transform: rotate(-90deg); animation: zk-draw 0.6s ease-out forwards; }
+.zk-success-tick { stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; stroke-dashoffset: 40; animation: zk-draw 0.35s ease-out 0.55s forwards; }
+@keyframes zk-draw { to { stroke-dashoffset: 0; } }
+@keyframes zk-success-in { from { opacity: 0; } to { opacity: 1; } }
+.zk-success-screen { animation: zk-success-in 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .zk-success-circle, .zk-success-tick { animation: none; stroke-dashoffset: 0; } }

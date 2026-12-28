@@ -15,6 +15,40 @@ export function StockNote({ stock, className = "text-xs" }) {
 export const money = (n) => "₹" + Number(n).toLocaleString("en-IN", { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
 export const date = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
+// Price that rolls like an odometer when its value changes instead of jumping.
+// Each digit sits in a column of 0-9 that slides; the first paint is static.
+export function Money({ value, className = "" }) {
+  const text = money(value);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const t = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(t); }, []);
+  const chars = [...text];
+  return (
+    <span className={`zk-money ${className}`} aria-label={text} role="text">
+      {chars.map((ch, i) => {
+        const fromRight = chars.length - i; // keep columns tied to place value so digits roll in place
+        return /\d/.test(ch) ? (
+          <span key={fromRight} className="zk-digit" aria-hidden="true">
+            <span className="zk-col" style={{ transform: `translateY(${-Number(ch) * 1.2}em)`, transitionDuration: ready ? "0.7s" : "0s" }}>
+              {"0123456789".split("").map((d) => <i key={d}>{d}</i>)}
+            </span>
+          </span>
+        ) : <span key={"c" + fromRight} className="zk-sym" aria-hidden="true">{ch}</span>;
+      })}
+    </span>
+  );
+}
+
+// A circle that draws itself, then a tick inside it. Use for anything that just succeeded.
+export function SuccessMark({ size = 20, className = "" }) {
+  return (
+    <svg className={`zk-success ${className}`} width={size} height={size} viewBox="0 0 52 52" fill="none" aria-hidden="true">
+      <circle className="zk-success-circle" cx="26" cy="26" r="23" />
+      <path className="zk-success-tick" d="M15 27.5l7.5 7.5L37.5 19" />
+    </svg>
+  );
+}
+
+
 export function useLoad(path) {
   const [state, setState] = useState(() => ({ data: peek(path), error: "" }));
   const load = useCallback(

@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useNavigate } from "react-route
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { BoxIcon, HeartIcon, StarIcon, UserIcon } from "../components/icons.jsx";
-import { Empty, ErrorText, Image, Stars, date, useLoad } from "../components/ui.jsx";
+import { Empty, ErrorText, Image, Stars, date, SuccessMark, useLoad } from "../components/ui.jsx";
 import { useTitle } from "../lib/site.js";
 
 const side = ({ isActive }) => `block rounded-lg px-3 py-2 text-sm font-semibold ${isActive ? "bg-brand-soft text-brand" : "text-slate-700 hover:bg-slate-50"}`;
@@ -70,7 +70,7 @@ function Row({ label, value, name, type = "text", placeholder, needsPassword, hi
       <div className="flex items-center gap-3">
         <h3 className="font-bold">{label}</h3>
         {!editing && <button className="text-sm font-bold text-brand hover:underline" onClick={() => { setEditing(true); setSaved(false); }} aria-label={`Edit ${label}`}>Edit</button>}
-        {saved && !editing && <span role="status" className="text-sm font-semibold text-leaf">Saved</span>}
+        {saved && !editing && <span role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-leaf"><SuccessMark size={16} />Saved</span>}
       </div>
       {editing ? (
         <form onSubmit={save} className="flex flex-wrap items-start gap-2">
@@ -182,7 +182,7 @@ function Password() {
       <input name="current_password" type="password" autoComplete="current-password" placeholder="Current password" aria-label="Current password" className="input" required />
       <input name="new_password" type="password" autoComplete="new-password" placeholder="New password" aria-label="New password" className="input" required />
       <ErrorText>{error}</ErrorText>
-      {done && <p role="status" className="text-sm font-semibold text-leaf">Password changed.</p>}
+      {done && <p role="status" className="inline-flex items-center gap-1.5 text-sm font-semibold text-leaf"><SuccessMark size={18} />Password changed.</p>}
       <button className="btn" disabled={busy}>Change password</button>
     </form>
   );

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { AddressText, date, DiscountLine, Empty, ErrorText, Image, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
+import { AddressText, date, DiscountLine, Empty, ErrorText, Image, Items, money, Page, Pager, Status, SuccessMark, useLoad } from "../components/ui.jsx";
 import { CouponManager } from "./Coupons.jsx";
 
 const blank = { name: "", price: "", mrp: "", stock: "" };
@@ -336,7 +336,7 @@ export function SellerShop() {
             <input className="input uppercase" name="gstin" maxLength="15" defaultValue={d.gstin} placeholder="21ABCDE1234F1Z5" />
             <span className="block text-xs text-slate-500">Printed on your customers' invoices. Leave empty if you are not registered for GST.</span></label>
           <ErrorText>{error}</ErrorText>
-          {saved && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-800">Saved.</p>}
+          {saved && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm font-semibold text-green-800"><SuccessMark size={18} className="mr-2 inline" />Saved.</p>}
           <button className="btn">Save profile</button>
         </form>
       )}

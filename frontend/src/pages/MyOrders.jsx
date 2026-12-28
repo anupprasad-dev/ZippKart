@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { BoxIcon, ChevronIcon } from "../components/icons.jsx";
-import { AddressText, date, Empty, ErrorText, Image, ListSkeleton, money, Status, useLoad } from "../components/ui.jsx";
+import { AddressText, date, Empty, ErrorText, Image, ListSkeleton, money, Status, SuccessMark, useLoad } from "../components/ui.jsx";
 import { SITE } from "../lib/site.js";
 import { useTitle } from "../lib/site.js";
 import { AccountShell } from "./Account.jsx";
@@ -117,7 +117,7 @@ export default function MyOrders() {
     <AccountShell>
       <section className="space-y-4">
         <h1 className="text-2xl font-bold sm:text-3xl">My Orders</h1>
-        {placed && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 font-semibold text-green-800">Order placed. Pay in cash when it arrives.</p>}
+        {placed && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 font-semibold text-green-800"><SuccessMark size={18} className="mr-2 inline" />Order placed. Pay in cash when it arrives.</p>}
         <div className="card space-y-3">
           <form role="search" className="flex gap-2" onSubmit={(e) => e.preventDefault()}>
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your orders by product, shop or order number" aria-label="Search orders" className="input" />

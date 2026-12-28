@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { api } from "../api.js";
 import { BoxIcon, CheckIcon } from "../components/icons.jsx";
 import { SITE } from "../lib/site.js";
-import { AddressText, date, DiscountLine, Empty, ErrorText, Items, money, Page, Pager, Status, useLoad } from "../components/ui.jsx";
+import { AddressText, date, DiscountLine, Empty, ErrorText, Items, money, Page, Pager, Status, SuccessMark, useLoad } from "../components/ui.jsx";
 
 const STEPS = [["placed", "Placed"], ["confirmed", "Confirmed"], ["shipped", "Shipped"], ["delivered", "Delivered"]];
 const AFTER = { return_requested: "Return requested", returned: "Returned", return_rejected: "Return rejected" };
@@ -216,7 +216,7 @@ export default function Orders() {
   const placed = useLocation().state?.placed;
   return (
     <Page title="My Orders" state={state}>
-      {placed && <p className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 font-semibold text-green-800">Order placed. Pay in cash when it arrives.</p>}
+      {placed && <p className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 font-semibold text-green-800"><SuccessMark size={18} className="mr-2 inline" />Order placed. Pay in cash when it arrives.</p>}
       {state.data?.results.length === 0 && <Empty icon={BoxIcon} action={<Link to="/" className="btn">Start shopping</Link>}>No orders yet. Orders you place will show up here with their progress.</Empty>}
       {state.data?.results.map((o) => <OrderCard key={o.id} order={o} onChanged={state.reload} />)}
       <Pager data={state.data} page={page} setPage={setPage} />

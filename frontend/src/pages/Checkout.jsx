@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Steps } from "../components/Steps.jsx";
-import { AddressText, Empty, ErrorText, Image, money, Page, useLoad } from "../components/ui.jsx";
+import { AddressText, Empty, ErrorText, Image, Money, money, Page, SuccessMark, useLoad } from "../components/ui.jsx";
 
 const FIELDS = [["full_name", "Full name"], ["phone", "Mobile number"], ["line", "House no, street, area"],
                 ["city", "City"], ["state", "State"], ["pincode", "Pincode"]];
@@ -14,6 +14,7 @@ export default function Checkout() {
   const { refreshCart } = useAuth();
   const navigate = useNavigate();
   const [chosen, setChosen] = useState(null);
+  const [done, setDone] = useState(false); // order placed: show the success screen
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null); // the address being edited, or null for a new one
   const [error, setError] = useState("");
@@ -74,12 +75,24 @@ export default function Checkout() {
     try {
       await api("/orders/", { method: "POST", body: { address: selected, coupon: coupon?.code } });
       await refreshCart();
-      navigate("/orders", { state: { placed: true } });
+      setDone(true);
+      setTimeout(() => navigate("/orders", { state: { placed: true } }), 2300);
     } catch (err) {
       setError(err.message);
       setBusy(false);
     }
   };
+
+  if (done) return (
+    <div className="zk-success-screen fixed inset-0 z-[60] grid place-items-center bg-white p-6 text-center" role="status">
+      <div className="space-y-4">
+        <SuccessMark size={120} className="mx-auto text-leaf" />
+        <h1 className="text-3xl font-extrabold">Order placed</h1>
+        <p className="text-slate-600">Pay in cash when it arrives.</p>
+        <button className="btn" onClick={() => navigate("/orders", { state: { placed: true } })}>View my orders</button>
+      </div>
+    </div>
+  );
 
   if (cart.data?.length === 0) return <Empty>Your cart is empty. <Link to="/" className="font-bold text-brand">Find something to buy</Link></Empty>;
 
@@ -142,9 +155,9 @@ export default function Checkout() {
             </form>
           )}
           {couponError && <p role="alert" className="text-sm text-red-700">{couponError}</p>}
-          <div className="flex justify-between"><span>Items</span><span>{money(total)}</span></div>
+          <div className="flex justify-between"><span>Items</span><Money value={total} /></div>
           {coupon && <div className="flex justify-between text-green-700"><span>Discount</span><span>− {money(coupon.discount)}</span></div>}
-          <div className="flex justify-between border-t border-slate-200 pt-3 font-display text-xl font-extrabold"><span>To pay</span><span>{money(coupon ? coupon.total : total)}</span></div>
+          <div className="flex justify-between border-t border-slate-200 pt-3 font-display text-xl font-extrabold"><span>To pay</span><Money value={coupon ? coupon.total : total} /></div>
           <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm">Payment method: <b>Cash on Delivery</b></p>
           <ErrorText>{error}</ErrorText>
           <p className="text-center text-xs text-slate-500">You pay nothing now. Return within 7 days of delivery.</p>
