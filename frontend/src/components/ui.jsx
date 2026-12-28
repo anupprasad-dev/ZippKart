@@ -63,6 +63,12 @@ export function useLoad(path) {
     setState({ data: peek(path), error: "" });
     load();
   }, [load, path]);
+  // a new notification means something changed (an order moved, a question was answered): refresh quietly
+  useEffect(() => {
+    const again = () => load();
+    window.addEventListener("zk:notify", again);
+    return () => window.removeEventListener("zk:notify", again);
+  }, [load]);
   return { ...state, reload: load };
 }
 

@@ -187,6 +187,9 @@ class FlowTests(APITestCase):
         told = Notification.objects.filter(user=self.customer)
         self.assertEqual(told.count(), 1)
         self.assertIn("accepted", told[0].text)
+        # the small poll answer for the bell matches the list
+        res = self.client.get("/api/notifications/poll/")
+        self.assertEqual((res.data["unread"], res.data["latest"] > 0), (1, True))
         # list + mark read are private to the owner
         res = self.client.get("/api/notifications/")
         self.assertEqual((res.data["unread"], len(res.data["results"])), (1, 1))  # seller_a: only the new order

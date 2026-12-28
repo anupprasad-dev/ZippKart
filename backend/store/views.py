@@ -653,6 +653,15 @@ class MyReviewsView(generics.ListAPIView):
         return self.request.user.reviews.select_related("product").order_by("-id")
 
 
+class NotificationsPollView(APIView):
+    """Very small answer for the bell to ask every few seconds: how many unread, and the newest id."""
+
+    def get(self, request):
+        mine = Notification.objects.filter(user=request.user)
+        newest = mine.values_list("id", flat=True).first()
+        return Response({"unread": mine.filter(is_read=False).count(), "latest": newest or 0})
+
+
 class NotificationsView(APIView):
     """The signed-in person's latest messages. POST marks them read (all, or just one with `id`)."""
 

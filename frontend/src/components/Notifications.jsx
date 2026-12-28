@@ -13,7 +13,9 @@ const ago = (d) => {
 };
 
 // The bell: a red count when something new happened, a list of messages when it is opened.
-// It asks the server again every 30 seconds while the tab is visible.
+// It asks the server a tiny question every 5 seconds while the tab is visible. When something new
+// has arrived it loads the messages and tells the open page (event "zk:notify") to refresh itself,
+// so nobody has to reload.
 export default function Notifications({ className = "", align = "right" }) {
   const [data, setData] = useState({ unread: 0, results: [] });
   const [open, setOpen] = useState(false);
@@ -23,13 +25,25 @@ export default function Notifications({ className = "", align = "right" }) {
   const navigate = useNavigate();
 
   const load = useCallback(() => api("/notifications/").then(setData).catch(() => {}), []);
+  const seen = useRef(null); // "latest:unread" of the last poll
+  const poll = useCallback(async () => {
+    try {
+      const p = await api("/notifications/poll/");
+      const key = `${p.latest}:${p.unread}`;
+      const first = seen.current === null;
+      if (key === seen.current) return;
+      seen.current = key;
+      await load();
+      if (!first) window.dispatchEvent(new Event("zk:notify"));
+    } catch { /* offline or signed out: try again on the next tick */ }
+  }, [load]);
   useEffect(() => {
-    load();
-    const tick = setInterval(() => !document.hidden && load(), 30000);
-    const back = () => !document.hidden && load();
+    poll();
+    const tick = setInterval(() => !document.hidden && poll(), 5000);
+    const back = () => !document.hidden && poll();
     document.addEventListener("visibilitychange", back);
     return () => { clearInterval(tick); document.removeEventListener("visibilitychange", back); };
-  }, [load]);
+  }, [poll]);
 
   // a new message arrives: the bell swings, sound waves spread on both sides, and a soft chime plays
   useEffect(() => {
