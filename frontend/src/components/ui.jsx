@@ -227,34 +227,36 @@ export function bestDeal(p) {
 export const priceFrom = (p) => (p.variants.length ? money(Math.min(...p.variants.map((v) => Number(v.price)))) : "Unavailable");
 
 // One product tile, used on the home page, shop page and wishlist.
+// The photo leads; the price sits on it as a black tag so it is the first thing you read.
 export function ProductCard({ p, heart }) {
   const stock = p.variants.reduce((n, v) => n + v.stock, 0);
   const deal = bestDeal(p);
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition duration-200 hover:z-[1] hover:border-slate-300 hover:shadow-[0_10px_28px_-14px_rgba(17,28,24,0.5)]">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white transition duration-200 hover:z-[1] hover:shadow-[0_6px_20px_-8px_rgba(0,0,0,0.35)]">
       {heart && <div className="absolute right-2 top-2 z-[1] scale-90">{heart}</div>}
-      <Link to={`/product/${p.id}`} className="relative block focus-visible:outline-offset-[-3px]">
-        <div className="aspect-square bg-slate-100">
+      <Link to={`/product/${p.id}`} className="block p-2 pb-0 focus-visible:outline-offset-[-3px]">
+        <div className="aspect-square overflow-hidden rounded-md bg-slate-50">
           <Image src={p.image_url} alt={p.name} className="size-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none" />
         </div>
-        {deal && deal.percent >= 5 && <span className="absolute left-0 top-2.5 rounded-r bg-leaf px-2 py-0.5 text-[11px] font-extrabold text-white">{deal.percent}% OFF</span>}
       </Link>
-      <div className="flex flex-1 flex-col gap-1 p-2.5">
+      <div className="flex flex-1 flex-col gap-1 p-3">
         <Link to={`/product/${p.id}`} className="flex flex-1 flex-col gap-1">
-          <h2 className="line-clamp-2 min-h-[2.5rem] text-sm leading-5 text-slate-700 group-hover:text-brand">{p.name}</h2>
+          <h2 className="line-clamp-2 min-h-[2.5rem] text-sm leading-5 text-slate-800 group-hover:text-brand">{p.name}</h2>
           {p.review_count > 0 && (
             <p className="flex items-center gap-1.5 text-xs" aria-label={`${p.avg_rating} out of 5 stars, ${p.review_count} reviews`}>
-              <span className="inline-flex items-center gap-0.5 rounded bg-leaf px-1.5 py-0.5 font-bold text-white">{p.avg_rating} ★</span>
+              <span className="inline-flex items-center gap-0.5 rounded bg-leaf px-1.5 py-0.5 font-medium text-white">{p.avg_rating} ★</span>
               <span className="text-slate-500">({p.review_count})</span>
             </p>
           )}
           <p className="flex flex-wrap items-baseline gap-x-2">
-            <b className="font-display text-lg font-extrabold">{priceFrom(p)}</b>
-            {deal && <s className="text-xs text-slate-400">{money(deal.mrp)}</s>}
+            <b className="text-base font-medium">{priceFrom(p)}</b>
+            {deal && <s className="text-xs text-slate-500">{money(deal.mrp)}</s>}
+            {deal && deal.percent >= 5 && <span className="text-xs font-medium text-leaf">{deal.percent}% off</span>}
           </p>
+          <p className="text-xs text-slate-500">Free delivery</p>
           <StockNote stock={stock} />
         </Link>
-        <p className="truncate text-[11px] text-slate-500">by <Link to={`/shop/${p.seller_id}`} className="font-semibold hover:text-brand hover:underline">{p.shop_name}</Link></p>
+        <p className="truncate text-[11px] text-slate-500">by <Link to={`/shop/${p.seller_id}`} className="font-medium hover:text-brand hover:underline">{p.shop_name}</Link></p>
       </div>
     </article>
   );

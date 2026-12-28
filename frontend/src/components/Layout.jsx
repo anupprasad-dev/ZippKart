@@ -17,8 +17,8 @@ const ROLE_NAME = { delivery: "Delivery partner", seller: "Seller", admin: "Admi
 
 export const Wordmark = ({ size, light }) => (
   <span className="flex items-center gap-2">
-    <Logo size={size} />
-    <span className={`font-display text-[22px] font-extrabold tracking-tight ${light ? "text-white" : ""}`}>Zippkart</span>
+    <Logo size={size} light={light} />
+    <span className={`text-[22px] font-bold italic tracking-tight ${light ? "text-white" : "text-brand"}`}>Zippkart</span>
   </span>
 );
 
@@ -32,11 +32,11 @@ function Announcement() {
   if (!banner || seen || hidden === banner.id) return null;
   const close = () => { setHidden(banner.id); try { sessionStorage.setItem(key, "1"); } catch { /* private mode: it just returns next visit */ } };
   return (
-    <div className="bg-ink text-white" role="region" aria-label="Announcement">
+    <div className="bg-lemon text-ink" role="region" aria-label="Announcement">
       <div className="mx-auto flex max-w-7xl items-center justify-center gap-3 px-4 py-2 text-center text-sm font-semibold">
         <p>{banner.text}</p>
-        {banner.link_url && <Link to={banner.link_url} className="shrink-0 rounded-full bg-white px-3 py-0.5 text-xs font-bold text-ink hover:bg-slate-100">{banner.link_label}</Link>}
-        <button onClick={close} aria-label="Close announcement" className="ml-1 shrink-0 text-lg leading-none text-white/80 hover:text-white">×</button>
+        {banner.link_url && <Link to={banner.link_url} className="shrink-0 rounded-md bg-brand px-3 py-0.5 text-xs font-medium text-white hover:bg-brand-dark">{banner.link_label}</Link>}
+        <button onClick={close} aria-label="Close announcement" className="ml-1 shrink-0 text-lg leading-none text-ink/70 hover:text-ink">×</button>
       </div>
     </div>
   );
@@ -48,8 +48,6 @@ function StoreHeader() {
   const [params] = useSearchParams();
   const [text, setText] = useState(params.get("search") || "");
   const navigate = useNavigate();
-  const categories = useLoad("/categories/").data || [];
-  const selected = params.get("category") || "";
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -62,17 +60,20 @@ function StoreHeader() {
     e.preventDefault();
     navigate(text.trim() ? `/?search=${encodeURIComponent(text.trim())}` : "/");
   };
-  const action = "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white hover:bg-white/10";
+  const action = "relative flex items-center gap-2 rounded-md px-3 py-2 text-[15px] font-medium text-white hover:bg-white/10";
   const label = "hidden lg:inline";
 
   return (
-    <header className={`sticky top-0 z-20 bg-ink text-white transition-shadow ${scrolled ? "shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)]" : ""}`}>
+    <header className={`sticky top-0 z-20 bg-brand text-white transition-shadow ${scrolled ? "shadow-[0_6px_18px_-8px_rgba(0,0,0,0.5)]" : ""}`}>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-        <Link to="/" aria-label="Zippkart home"><Wordmark light /></Link>
-        <form onSubmit={search} className="order-last flex w-full items-center overflow-hidden rounded-md bg-white focus-within:ring-2 focus-within:ring-accent sm:order-none sm:mx-4 sm:w-auto sm:flex-1">
-          <input className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-sm text-ink outline-none placeholder:text-slate-400" placeholder="Search for products, brands and shops"
+        <Link to="/" aria-label="Zippkart home" className="leading-none">
+          <Wordmark light />
+          <span className="mt-0.5 hidden pl-10 text-[11px] italic text-white/90 sm:block">Explore <b className="text-lemon">Cash on delivery</b></span>
+        </Link>
+        <form onSubmit={search} className="order-last flex w-full items-center overflow-hidden rounded-md bg-white shadow-sm sm:order-none sm:mx-6 sm:w-auto sm:max-w-2xl sm:flex-1">
+          <input className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-sm text-ink outline-none placeholder:text-slate-500" placeholder="Search for products, brands and more"
             value={text} onChange={(e) => setText(e.target.value)} aria-label="Search products" />
-          <button className="grid h-10 w-12 shrink-0 place-items-center bg-accent text-white hover:bg-accent-dark" aria-label="Search"><SearchIcon /></button>
+          <button className="grid h-10 w-12 shrink-0 place-items-center text-brand hover:bg-brand-soft" aria-label="Search"><SearchIcon /></button>
         </form>
         <nav className="ml-auto flex items-center gap-1 sm:ml-0">
           {user && <Notifications dark />}
@@ -81,29 +82,20 @@ function StoreHeader() {
               <NavLink to="/account" className={action}><UserIcon /><span className={label}>Account</span></NavLink>
               <NavLink to="/cart" end data-cart-target className={action} aria-label={cartCount > 0 ? `Cart (${cartCount})` : "Cart"}>
                 <BagIcon /><span className={label}>Cart</span>
-                {cartCount > 0 && <span key={cartCount} className="zk-pop absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-extrabold text-white">{cartCount}</span>}
+                {cartCount > 0 && <span key={cartCount} className="zk-pop absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-white">{cartCount}</span>}
               </NavLink>
             </>
           )}
           {user && user.role !== "customer" && (
             <Link to={DASH_LINKS[user.role][0][0]} className={action}><UserIcon /><span>{ROLE_NAME[user.role]} area</span></Link>
           )}
+          {!user && <Link to="/register" className={`${action} hidden md:flex`}>Become a Seller</Link>}
           {user ? (
-            <button className="ml-1 rounded-md px-3 py-2 text-sm font-semibold text-white hover:bg-white/10" onClick={() => { navigate("/"); logout(); }}>Logout</button>
+            <button className={action} onClick={() => { navigate("/"); logout(); }}>Logout</button>
           ) : (
-            <Link to="/login" className="btn-accent ml-1 !rounded-md">Login</Link>
+            <Link to="/login" className="ml-1 rounded-md bg-white px-8 py-1.5 text-[15px] font-medium text-brand hover:bg-brand-soft">Login</Link>
           )}
         </nav>
-      </div>
-      <div className="border-t border-white/10 bg-[#1a2a24]">
-        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 text-sm font-semibold">
-          {[{ id: "", name: "All products" }, ...categories].map((c) => (
-            <Link key={c.id} to={c.id ? `/?category=${c.id}` : "/"}
-              className={`shrink-0 border-b-2 px-3 py-2 ${selected === String(c.id) ? "border-accent text-white" : "border-transparent text-slate-300 hover:text-white"}`}>
-              {c.name}
-            </Link>
-          ))}
-        </div>
       </div>
     </header>
   );
@@ -111,34 +103,36 @@ function StoreHeader() {
 
 function Footer() {
   const { user } = useAuth();
-  const point = "flex items-start gap-3";
+  const col = "space-y-2 text-sm";
+  const head = "mb-3 text-xs font-medium uppercase text-slate-400";
   return (
-    <footer className="mt-16 bg-ink text-slate-300">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:grid-cols-[1.3fr_1fr_1fr]">
-        <div className="space-y-3">
-          <span className="flex items-center gap-2 text-white"><Logo size={30} /><span className="font-display text-xl font-extrabold">Zippkart</span></span>
-          <p className="max-w-sm text-sm leading-relaxed text-slate-400">A marketplace where independent sellers list their products and you pay in cash when the order reaches your door.</p>
+    <footer className="mt-12 bg-navy text-slate-300">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={col}>
+          <h2 className={head}>About</h2>
+          {[["/about", "About us"], ["/help", "Help and contact"], ["/returns", "Returns and refunds"]].map(([to, name]) => <Link key={to} to={to} className="block text-white hover:underline">{name}</Link>)}
         </div>
-        <div className="space-y-3 text-sm">
-          <h2 className="font-display text-base font-bold text-white">Shopping with us</h2>
-          <p className={point}><CashIcon className="mt-0.5 shrink-0 text-glow" />Cash on delivery on every order. Nothing to pay online.</p>
-          <p className={point}><ReturnIcon className="mt-0.5 shrink-0 text-glow" />Return within 7 days of delivery. Your refund is paid back in cash or UPI.</p>
-          <p className={point}><StarIcon className="mt-0.5 shrink-0 text-glow" />Only people who received a product can review it.</p>
+        <div className={col}>
+          <h2 className={head}>Policy</h2>
+          {[["/terms", "Terms of use"], ["/privacy", "Privacy"], ["/returns", "Return policy"]].map(([to, name]) => <Link key={name} to={to} className="block text-white hover:underline">{name}</Link>)}
         </div>
-        <div className="space-y-3 text-sm">
-          <h2 className="font-display text-base font-bold text-white">Sell on Zippkart</h2>
-          <p className="text-slate-400">Open your shop, add products with photos, make your own coupons and let our delivery partners pick up the orders.</p>
-          {!user && <Link to="/register" className="btn-light">Become a seller</Link>}
+        <div className={col}>
+          <h2 className={head}>Shopping with us</h2>
+          <p className="flex gap-2"><CashIcon className="shrink-0 text-lemon" />Cash on delivery on every order</p>
+          <p className="flex gap-2"><ReturnIcon className="shrink-0 text-lemon" />7 day returns, refund in cash or UPI</p>
+          <p className="flex gap-2"><StarIcon className="shrink-0 text-lemon" />Reviews only from real buyers</p>
+        </div>
+        <div className={col}>
+          <h2 className={head}>Sell on Zippkart</h2>
+          <p className="text-slate-400">Open your shop, add products and let our delivery partners handle the pick-up.</p>
+          {!user && <Link to="/register" className="btn-accent mt-2">Become a seller</Link>}
         </div>
       </div>
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} {SITE.name}</p>
-          <nav aria-label="About and policies" className="flex flex-wrap gap-x-5 gap-y-1.5 font-medium">
-            {[["/about", "About us"], ["/help", "Help and contact"], ["/returns", "Returns and refunds"], ["/terms", "Terms of use"], ["/privacy", "Privacy"]].map(([to, name]) => (
-              <Link key={to} to={to} className="text-slate-400 hover:text-white">{name}</Link>
-            ))}
-          </nav>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-slate-400">
+          <span className="flex items-center gap-2 text-white"><Logo size={22} light /><b className="italic">Zippkart</b></span>
+          <p>© {new Date().getFullYear()} {SITE.name}. All rights reserved.</p>
+          <p>{SITE.supportEmail}</p>
         </div>
       </div>
     </footer>
