@@ -16,9 +16,8 @@ export const HomeIcon = make(<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z" />);
 export const GridIcon = make(<><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></>);
 export const BellIcon = make(<><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 2h-15L6 17Z" /><path d="M10 21a2 2 0 0 0 4 0" /></>);
 export const ChevronIcon = make(<path d="m9 5 7 7-7 7" />);
-export const MenuIcon = make(<path d="M4 7h16M4 12h16M4 17h16" />);
 
-// The Zippkart mark: a zip pull on a violet tile.
+// The Zippkart mark: a zip pull on a rounded tile in the brand colour.
 export function Logo({ size = 34 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">

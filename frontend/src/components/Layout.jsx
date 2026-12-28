@@ -3,7 +3,7 @@ import Notifications from "./Notifications.jsx";
 import { SITE } from "../lib/site.js";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
-import { BagIcon, BoxIcon, CashIcon, GridIcon, HeartIcon, HomeIcon, Logo, ReturnIcon, SearchIcon, StarIcon, UserIcon } from "./icons.jsx";
+import { BagIcon, CashIcon, GridIcon, HeartIcon, HomeIcon, Logo, ReturnIcon, SearchIcon, StarIcon, UserIcon } from "./icons.jsx";
 import { ListSkeleton, useLoad } from "./ui.jsx";
 
 const DASH_LINKS = {

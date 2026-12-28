@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Steps } from "../components/Steps.jsx";
-import { Empty, ErrorText, Image, Money, money, Page, StockNote, useLoad } from "../components/ui.jsx";
+import { Empty, ErrorText, Image, Money, Page, StockNote, useLoad } from "../components/ui.jsx";
 
 export default function Cart() {
   const state = useLoad("/cart/");

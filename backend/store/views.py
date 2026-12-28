@@ -22,7 +22,7 @@ from accounts.serializers import UserSerializer
 from . import serializers as s
 from .models import notify, Notification, Address, Banner, Question, CartItem, CashDeposit, Refund, Category, CommissionPayment, Coupon, Order, Product, Review, SellerOrder, Variant, Wishlist
 from .permissions import IsAdminRole, IsApprovedSeller, IsCustomer, IsDeliveryPartner
-from .services import (EARNED, assign_partner, commission_ledger, ledger_row, partner_cash, partner_deliver, partner_row,
+from .services import (assign_partner, commission_ledger, ledger_row, partner_cash, partner_deliver, partner_row,
                        partner_pickup, record_cash_deposit, record_refund, record_commission_payment, change_status, customer_cancel, customer_return, coupon_base, evaluate_coupon, find_coupon,
                        has_bought, place_cod_order)
 
@@ -187,7 +187,7 @@ def check_quantity(variant, raw):
     try:
         quantity = int(raw)
     except (TypeError, ValueError):
-        raise ValidationError({"detail": "Invalid quantity."})
+        raise ValidationError({"detail": "Invalid quantity."}) from None
     if quantity < 1:
         raise ValidationError({"detail": "Quantity must be at least 1."})
     if quantity > variant.stock:
@@ -378,7 +378,7 @@ class UploadView(APIView):
             kind.verify()
             ext = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}[kind.format]
         except Exception:
-            raise ValidationError({"detail": "Only JPG, PNG or WEBP images are allowed."})
+            raise ValidationError({"detail": "Only JPG, PNG or WEBP images are allowed."}) from None
         file.seek(0)
 
         if cloudinary.config().cloud_name:
@@ -506,7 +506,7 @@ class AdminCategoryViewSet(viewsets.ModelViewSet):
         try:
             category.delete()
         except ProtectedError:
-            raise ValidationError({"detail": "This category has products, so it cannot be deleted."})
+            raise ValidationError({"detail": "This category has products, so it cannot be deleted."}) from None
 
 
 class AdminProductViewSet(viewsets.ReadOnlyModelViewSet):

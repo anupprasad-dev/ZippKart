@@ -27,10 +27,11 @@ export default function ProductPage() {
   const canBuy = !user || user.role === "customer";
 
   // remember this product for the "Recently viewed" row (this browser only, newest first, at most 12)
+  const productId = p?.id;
   useEffect(() => {
-    if (!p) return;
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify([p.id, ...readRecent().filter((x) => x !== p.id)].slice(0, 12))); } catch { /* storage blocked */ }
-  }, [p?.id]);
+    if (!productId) return;
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify([productId, ...readRecent().filter((x) => x !== productId)].slice(0, 12))); } catch { /* storage blocked */ }
+  }, [productId]);
 
   const add = async (buyNow) => {
     if (!user) return navigate("/login", { state: { from: `/product/${id}` } });

@@ -7,7 +7,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import (Review, Refund, Category, CommissionPayment, Coupon, CouponUse, Order, OrderItem, Product, ProductImage,
+from .models import (Refund, Category, Coupon, CouponUse, Order, OrderItem, Product, ProductImage,
                      Review, SellerOrder, Variant)
 
 
@@ -388,7 +388,7 @@ class FlowTests(APITestCase):
 
     def test_commission_on_price_after_coupon_and_snapshot(self):
         self.coupon()  # 10% off, max 25 -> parts share 25 as 8.33 / 16.67
-        res = self.place(self.customer, "SAVE10")
+        self.place(self.customer, "SAVE10")
         parts = {p.subtotal: p for p in SellerOrder.objects.all()}
         # category rate is 10%: 10% of 200 less the discount share (191.67/200), and of 400 (383.33/400)
         self.assertEqual(sorted(p.commission for p in parts.values()), [Decimal("19.17"), Decimal("38.33")])
@@ -869,7 +869,7 @@ class FlowTests(APITestCase):
         self.assertEqual(len(self.client.get("/api/products/?min_price=100&sort=price").data["results"]), 2)
 
     def test_address_edit_delete_keeps_old_orders(self):
-        order = self.place(self.customer).data
+        self.place(self.customer).data
         address = self.customer.addresses.get()
         res = self.client.patch(f"/api/addresses/{address.id}/", {"line": "New street 9", "pincode": "751002"})
         self.assertEqual((res.status_code, res.data["line"]), (200, "New street 9"))

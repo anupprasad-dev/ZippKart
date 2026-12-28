@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { BoxIcon, HeartIcon, StarIcon, UserIcon } from "../components/icons.jsx";
+import { BoxIcon, StarIcon, UserIcon } from "../components/icons.jsx";
 import { Empty, ErrorText, Image, Stars, date, SuccessMark, useLoad } from "../components/ui.jsx";
 import { useTitle } from "../lib/site.js";
 
@@ -182,8 +182,8 @@ function Password() {
       <input name="current_password" type="password" autoComplete="current-password" placeholder="Current password" aria-label="Current password" className="input" required />
       <input name="new_password" type="password" autoComplete="new-password" placeholder="New password" aria-label="New password" className="input" required />
       <ErrorText>{error}</ErrorText>
-      {done && <p role="status" className="inline-flex items-center gap-1.5 text-sm font-semibold text-leaf"><SuccessMark size={18} />Password changed.</p>}
-      <button className="btn" disabled={busy}>Change password</button>
+      {done && <p role="status" className="flex items-center gap-1.5 text-sm font-semibold text-leaf"><SuccessMark size={18} />Password changed.</p>}
+      <button className="btn self-start" disabled={busy}>Change password</button>
     </form>
   );
 }

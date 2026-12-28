@@ -61,7 +61,7 @@ function remember(path, data) {
 // Two parts of a page asking for the same thing at the same moment share one request.
 const inflight = new Map();
 export function api(path, options = {}) {
-  const { method = "GET", body } = options;
+  const { method = "GET" } = options;
   if (method !== "GET") return request(path, options);
   if (tokens.get()) return request(path, options).then((data) => { mem.set(path, data); return data; });
   if (!inflight.has(path)) {

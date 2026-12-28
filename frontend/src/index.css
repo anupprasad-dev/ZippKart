@@ -6,7 +6,7 @@
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
 
-  /* One brand colour (raspberry) on clean white. Ink (near black) is the strong button and the footer. */
+  /* Brand green, orange for buying actions, near-black ink for the header and footer. */
   --color-brand: #0b8457;
   --color-brand-dark: #076445;
   --color-brand-soft: #e7f6ef;

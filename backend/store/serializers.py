@@ -445,7 +445,7 @@ class DeliveryPartnerSerializer(serializers.ModelSerializer):
             try:
                 validate_password(data["password"], User(email=data.get("email", ""), name=data.get("name", "")))
             except DjangoValidationError as e:
-                raise serializers.ValidationError({"password": e.messages})
+                raise serializers.ValidationError({"password": e.messages}) from None
         return data
 
     def create(self, data):

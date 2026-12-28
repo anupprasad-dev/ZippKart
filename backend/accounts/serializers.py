@@ -31,7 +31,7 @@ class RegisterSerializer(serializers.Serializer):
         try:
             validate_password(data["password"], User(email=data["email"], name=data["name"]))
         except ValidationError as e:
-            raise serializers.ValidationError({"password": e.messages})
+            raise serializers.ValidationError({"password": e.messages}) from None
         return data
 
     def create(self, data):
@@ -84,5 +84,5 @@ class PasswordSerializer(serializers.Serializer):
         try:
             validate_password(data["new_password"], user)
         except ValidationError as e:
-            raise serializers.ValidationError({"new_password": e.messages})
+            raise serializers.ValidationError({"new_password": e.messages}) from None
         return data

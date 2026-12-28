@@ -226,7 +226,7 @@ export function bestDeal(p) {
 
 export const priceFrom = (p) => (p.variants.length ? money(Math.min(...p.variants.map((v) => Number(v.price)))) : "Unavailable");
 
-// One product tile for the shop, the wishlist and the home page: big photo, rating on the photo, then name and price.
+// One product tile, used on the home page, shop page and wishlist.
 export function ProductCard({ p, heart }) {
   const stock = p.variants.reduce((n, v) => n + v.stock, 0);
   const deal = bestDeal(p);

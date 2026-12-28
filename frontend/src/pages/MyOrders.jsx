@@ -156,7 +156,6 @@ export default function MyOrders() {
 // ---------- one order ----------
 export function OrderDetails() {
   const { partId } = useParams();
-  const navigate = useNavigate();
   const state = useLoad(`/orders/parts/${partId}/`);
   const [updates, setUpdates] = useState(false);
   useTitle("Order details");
