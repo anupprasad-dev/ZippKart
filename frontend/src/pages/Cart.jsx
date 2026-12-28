@@ -35,7 +35,7 @@ export default function Cart() {
               <div key={i.id} className="card flex gap-3">
                 <Image src={i.image_url} alt={i.product_name} className="size-24 shrink-0 rounded-xl bg-slate-50 p-1" />
                 <div className="flex-1 space-y-1">
-                  <Link to={`/product/${i.product_id}`} className="font-display text-lg font-bold leading-tight hover:text-brand">{i.product_name}</Link>
+                  <Link to={`/product/${i.product_id}`} title={i.product_name} className="line-clamp-2 font-display text-lg font-bold leading-tight hover:text-brand">{i.product_name}</Link>
                   <p className="text-sm text-slate-500">{i.variant_name}</p>
                   <p className="font-display text-lg font-extrabold"><Money value={i.price} />{i.quantity > 1 && <span className="ml-2 text-sm font-semibold text-slate-500">× {i.quantity} = <Money value={i.price * i.quantity} /></span>}</p>
                   <StockNote stock={i.stock} />

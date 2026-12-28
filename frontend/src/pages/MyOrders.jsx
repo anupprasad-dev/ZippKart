@@ -64,7 +64,8 @@ function Row({ order, part }) {
         <Image src={first?.image_url} alt="" className="size-16 shrink-0 rounded-lg border border-slate-100 bg-white sm:size-20" />
         <div className="grid min-w-0 flex-1 gap-1 sm:grid-cols-[1fr_5rem_1.1fr] sm:items-center sm:gap-4">
           <div className="min-w-0">
-            <p className="truncate font-semibold group-hover:text-brand">{first?.product_name}{more > 0 && <span className="font-normal text-slate-500"> and {more} more</span>}</p>
+            <p className="truncate font-semibold group-hover:text-brand" title={first?.product_name}>{first?.product_name}</p>
+            {more > 0 && <p className="text-sm text-slate-500">and {more} more</p>}
             {first?.variant_name && <p className="truncate text-sm text-slate-500">{first.variant_name}{first.quantity > 1 && ` · Qty ${first.quantity}`}</p>}
             <p className="text-xs text-slate-400">Order #{order.id}</p>
           </div>
@@ -182,7 +183,7 @@ export function OrderDetails() {
               <li key={i.id} className="flex gap-4 py-3 first:pt-0 last:pb-0">
                 <Image src={i.image_url} alt="" className="size-20 shrink-0 rounded-lg border border-slate-100 bg-white" />
                 <div className="min-w-0 flex-1">
-                  {i.product_id ? <Link to={`/product/${i.product_id}`} className="font-semibold hover:text-brand">{i.product_name}</Link> : <p className="font-semibold">{i.product_name}</p>}
+                  {i.product_id ? <Link to={`/product/${i.product_id}`} title={i.product_name} className="line-clamp-2 font-semibold hover:text-brand">{i.product_name}</Link> : <p className="line-clamp-2 font-semibold">{i.product_name}</p>}
                   <p className="text-sm text-slate-500">{i.variant_name}{i.quantity > 1 && ` · Qty ${i.quantity}`}</p>
                   <p className="text-sm text-slate-500">Seller: <b>{part.shop_name}</b></p>
                 </div>
