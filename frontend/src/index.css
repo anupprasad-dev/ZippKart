@@ -122,3 +122,10 @@ button:not(:disabled):active, a.btn:active, a.btn-accent:active, a.btn-light:act
 .btn:not(:disabled):hover::after, .btn-accent:not(:disabled):hover::after, .btn-light:not(:disabled):hover::after { opacity: 1; animation: zk-border-run 0.8s ease-out; }
 @keyframes zk-border-run { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 @media (prefers-reduced-motion: reduce) { .btn:hover::after, .btn-accent:hover::after, .btn-light:hover::after { animation: none; opacity: 0; } }
+
+/* Confetti for the order-placed screen: pieces fall once from the top and fade out. */
+.zk-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.zk-confetti i { position: absolute; top: -16px; left: var(--x); width: 9px; height: 14px; background: var(--c); border-radius: 2px; opacity: 0; transform: rotate(var(--r));
+  animation: zk-fall 2.6s ease-in var(--d) 1 forwards; }
+@keyframes zk-fall { 0% { opacity: 1; transform: translateY(0) rotate(var(--r)); } 100% { opacity: 0; transform: translateY(85vh) rotate(calc(var(--r) + 540deg)); } }
+@media (prefers-reduced-motion: reduce) { .zk-confetti { display: none; } }
